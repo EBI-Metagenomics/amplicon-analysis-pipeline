@@ -60,9 +60,11 @@ workflow AMPLICON_PIPELINE {
 
     // MAPseq reference databases: one [meta, files] item each, or empty when its fasta isn't set.
     // Which reads each database annotates is fixed in MAPSEQ_OTU_KRONA and MAPSEQ_ASV_KRONA.
+    // Label defaults live here, not in nextflow.config: Nextflow 25 replaces (doesn't merge)
+    // nested params set by a profile, which would drop the defaults.
     def dbs = params.mapseq_dbs
-    silva_ssu = dbs.silva_ssu.fasta == null ? channel.empty() : channel.of([
-        [id: 'silva_ssu', db_label: dbs.silva_ssu.label, asv_label: dbs.silva_ssu.asv_label, tax_ranks: 'DADA2-SILVA'],
+    silva_ssu = dbs.silva_ssu?.fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_ssu', db_label: dbs.silva_ssu.label ?: 'SILVA-SSU', asv_label: dbs.silva_ssu.asv_label ?: 'DADA2-SILVA', tax_ranks: 'DADA2-SILVA'],
         [
             fasta    : file(dbs.silva_ssu.fasta,     checkIfExists: true),
             tax      : file(dbs.silva_ssu.tax,       checkIfExists: true),
@@ -71,8 +73,8 @@ workflow AMPLICON_PIPELINE {
         ],
     ])
 
-    silva_lsu = dbs.silva_lsu.fasta == null ? channel.empty() : channel.of([
-        [id: 'silva_lsu', db_label: dbs.silva_lsu.label],
+    silva_lsu = dbs.silva_lsu?.fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_lsu', db_label: dbs.silva_lsu.label ?: 'SILVA-LSU'],
         [
             fasta    : file(dbs.silva_lsu.fasta,     checkIfExists: true),
             tax      : file(dbs.silva_lsu.tax,       checkIfExists: true),
@@ -81,8 +83,8 @@ workflow AMPLICON_PIPELINE {
         ],
     ])
 
-    pr2 = dbs.pr2.fasta == null ? channel.empty() : channel.of([
-        [id: 'pr2', db_label: dbs.pr2.label, asv_label: dbs.pr2.asv_label, tax_ranks: 'DADA2-PR2'],
+    pr2 = dbs.pr2?.fasta == null ? channel.empty() : channel.of([
+        [id: 'pr2', db_label: dbs.pr2.label ?: 'PR2', asv_label: dbs.pr2.asv_label ?: 'DADA2-PR2', tax_ranks: 'DADA2-PR2'],
         [
             fasta    : file(dbs.pr2.fasta,           checkIfExists: true),
             tax      : file(dbs.pr2.tax,             checkIfExists: true),
@@ -91,8 +93,8 @@ workflow AMPLICON_PIPELINE {
         ],
     ])
 
-    itsonedb = dbs.itsonedb.fasta == null ? channel.empty() : channel.of([
-        [id: 'itsonedb', db_label: dbs.itsonedb.label],
+    itsonedb = dbs.itsonedb?.fasta == null ? channel.empty() : channel.of([
+        [id: 'itsonedb', db_label: dbs.itsonedb.label ?: 'ITSoneDB'],
         [
             fasta    : file(dbs.itsonedb.fasta,      checkIfExists: true),
             tax      : file(dbs.itsonedb.tax,        checkIfExists: true),
@@ -101,8 +103,8 @@ workflow AMPLICON_PIPELINE {
         ],
     ])
 
-    unite = dbs.unite.fasta == null ? channel.empty() : channel.of([
-        [id: 'unite', db_label: dbs.unite.label],
+    unite = dbs.unite?.fasta == null ? channel.empty() : channel.of([
+        [id: 'unite', db_label: dbs.unite.label ?: 'UNITE'],
         [
             fasta    : file(dbs.unite.fasta,         checkIfExists: true),
             tax      : file(dbs.unite.tax,           checkIfExists: true),
