@@ -104,9 +104,9 @@ Use `-c` to load a Nextflow config file when you need to tune execution settings
 
 Some pipeline behavior is controlled through configuration rather than the command line:
 
-- `params.silva_ssu_db`, `params.silva_lsu_db`, `params.pr2_db`, `params.itsonedb_db`, `params.unite_db`
-  - File prefix of each MAPseq database (`<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu`, `<prefix>.fasta.mscluster`). Unset disables the database.
-  - `<slot>_label` (and `silva_ssu_asv_label`, `pr2_asv_label`) name the outputs; `skip_otu` / `skip_asv` turn OTU or ASV assignment off. See the README for the slot roles.
+- `params.<db>_fasta`, `params.<db>_tax`, `params.<db>_otu`, `params.<db>_mscluster` for `<db>` in `silva_ssu`, `silva_lsu`, `pr2`, `itsonedb`, `unite`
+  - The four MAPseq files of each database. An unset `<db>_fasta` disables the database.
+  - `<db>_label` (and `silva_ssu_asv_label`, `pr2_asv_label`) name the outputs; `skip_otu` / `skip_asv` turn OTU or ASV assignment off. See the README for each database's role.
 - `params.rrnas_rfam_covariance_model`
   - Path to the Rfam covariance model directory used for rRNA detection.
 - `params.rrnas_rfam_claninfo`

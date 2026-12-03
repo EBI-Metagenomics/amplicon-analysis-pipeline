@@ -50,21 +50,6 @@ include { samplesheetToList                } from 'plugin/nf-schema'
 */
 
 
-// A MAPseq database as a one-item channel of [meta, files], or an empty channel if its prefix is null.
-// The prefix names the files written by reference-databases-preprocessing-pipeline.
-def mapseqDb(prefix, meta) {
-    if (prefix == null) {
-        return channel.empty()
-    }
-    def files = [
-        fasta    : file("${prefix}.fasta",           checkIfExists: true),
-        tax      : file("${prefix}-tax.txt",         checkIfExists: true),
-        otu      : file("${prefix}.otu",             checkIfExists: true),
-        mscluster: file("${prefix}.fasta.mscluster", checkIfExists: true),
-    ]
-    return channel.of([meta, files])
-}
-
 workflow AMPLICON_PIPELINE {
 
     /*
@@ -73,12 +58,57 @@ workflow AMPLICON_PIPELINE {
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     */
 
-    // MAPseq reference databases. Where each is used is fixed in MAPSEQ_OTU_KRONA and MAPSEQ_ASV_KRONA.
-    silva_ssu = mapseqDb(params.silva_ssu_db, [id: 'silva_ssu', db_label: params.silva_ssu_label, asv_label: params.silva_ssu_asv_label, tax_ranks: 'DADA2-SILVA'])
-    silva_lsu = mapseqDb(params.silva_lsu_db, [id: 'silva_lsu', db_label: params.silva_lsu_label])
-    pr2       = mapseqDb(params.pr2_db,       [id: 'pr2',       db_label: params.pr2_label, asv_label: params.pr2_asv_label, tax_ranks: 'DADA2-PR2'])
-    itsonedb  = mapseqDb(params.itsonedb_db,  [id: 'itsonedb',  db_label: params.itsonedb_label])
-    unite     = mapseqDb(params.unite_db,     [id: 'unite',     db_label: params.unite_label])
+    // MAPseq reference databases: one [meta, files] item each, or empty when its fasta isn't set.
+    // Which reads each database annotates is fixed in MAPSEQ_OTU_KRONA and MAPSEQ_ASV_KRONA.
+    silva_ssu = params.silva_ssu_fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_ssu', db_label: params.silva_ssu_label, asv_label: params.silva_ssu_asv_label, tax_ranks: 'DADA2-SILVA'],
+        [
+            fasta    : file(params.silva_ssu_fasta,     checkIfExists: true),
+            tax      : file(params.silva_ssu_tax,       checkIfExists: true),
+            otu      : file(params.silva_ssu_otu,       checkIfExists: true),
+            mscluster: file(params.silva_ssu_mscluster, checkIfExists: true),
+        ],
+    ])
+
+    silva_lsu = params.silva_lsu_fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_lsu', db_label: params.silva_lsu_label],
+        [
+            fasta    : file(params.silva_lsu_fasta,     checkIfExists: true),
+            tax      : file(params.silva_lsu_tax,       checkIfExists: true),
+            otu      : file(params.silva_lsu_otu,       checkIfExists: true),
+            mscluster: file(params.silva_lsu_mscluster, checkIfExists: true),
+        ],
+    ])
+
+    pr2 = params.pr2_fasta == null ? channel.empty() : channel.of([
+        [id: 'pr2', db_label: params.pr2_label, asv_label: params.pr2_asv_label, tax_ranks: 'DADA2-PR2'],
+        [
+            fasta    : file(params.pr2_fasta,     checkIfExists: true),
+            tax      : file(params.pr2_tax,       checkIfExists: true),
+            otu      : file(params.pr2_otu,       checkIfExists: true),
+            mscluster: file(params.pr2_mscluster, checkIfExists: true),
+        ],
+    ])
+
+    itsonedb = params.itsonedb_fasta == null ? channel.empty() : channel.of([
+        [id: 'itsonedb', db_label: params.itsonedb_label],
+        [
+            fasta    : file(params.itsonedb_fasta,     checkIfExists: true),
+            tax      : file(params.itsonedb_tax,       checkIfExists: true),
+            otu      : file(params.itsonedb_otu,       checkIfExists: true),
+            mscluster: file(params.itsonedb_mscluster, checkIfExists: true),
+        ],
+    ])
+
+    unite = params.unite_fasta == null ? channel.empty() : channel.of([
+        [id: 'unite', db_label: params.unite_label],
+        [
+            fasta    : file(params.unite_fasta,     checkIfExists: true),
+            tax      : file(params.unite_tax,       checkIfExists: true),
+            otu      : file(params.unite_otu,       checkIfExists: true),
+            mscluster: file(params.unite_mscluster, checkIfExists: true),
+        ],
+    ])
 
     // Initialise standard primer library for PIMENTO if user-given//
     // If there are no primers provided, it will fallback to use the default PIMENTO standard primer library
