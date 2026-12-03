@@ -8,7 +8,6 @@ include { BBMAP_REFORMAT_STANDARDISE       } from '../modules/ebi-metagenomics/b
 include { READS_QC                         } from '../subworkflows/ebi-metagenomics/reads_qc/main.nf'
 include { READS_QC as READS_QC_MERGE       } from '../subworkflows/ebi-metagenomics/reads_qc/main.nf'
 include { DETECT_RNA                       } from '../subworkflows/ebi-metagenomics/detect_rna/main'
-include { MAPSEQ_OTU_KRONA                 } from '../subworkflows/ebi-metagenomics/mapseq_otu_krona/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -22,16 +21,10 @@ include { PRIMER_IDENTIFICATION            } from '../subworkflows/local/primer_
 include { AUTOMATIC_PRIMER_PREDICTION      } from '../subworkflows/local/automatic_primer_prediction.nf'
 include { CONCAT_PRIMER_CUTADAPT           } from '../subworkflows/local/concat_primer_cutadapt.nf'
 include { DADA2_SWF                        } from '../subworkflows/local/dada2_swf.nf'
+include { MAPSEQ_OTU_KRONA                 } from '../subworkflows/local/mapseq_otu_krona_swf.nf'
 include { MAPSEQ_ASV_KRONA                 } from '../subworkflows/local/mapseq_asv_krona_swf.nf'
 include { MAKE_ASV_COUNT_TABLES            } from '../modules/local/make_asv_count_tables/main'
-include { ITS_SANITY_CHECKER               } from '../modules/local/its_sanity_checker/main'
-include { FILTER_MAPSEQ_BY_MASK            } from '../modules/local/filter_mapseq_by_mask/main'
-include { MERGE_MAPSEQ                     } from '../modules/local/merge_mapseq/main'
-include { PUBLISH_OTU_RESULTS              } from '../modules/local/publish_otu_results/main'
-include { PUBLISH_MASKED_ITS               } from '../modules/local/publish_masked_its/main'
 
-include { MAPSEQ2BIOM as MAPSEQ2BIOM_MERGED } from '../modules/ebi-metagenomics/mapseq2biom/main'
-include { KRONA_KTIMPORTTEXT as KRONA_KTIMPORTTEXT_MERGED } from '../modules/ebi-metagenomics/krona/ktimporttext/main'
 
 /*
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -45,7 +38,6 @@ include { MULTIQC as MULTIQC_STUDY         } from '../modules/nf-core/multiqc/ma
 
 // Import dada2 input preparation function (it's very big and deserved to be in its own file) //
 include { dada2_input_preparation_function } from '../lib/nf/dada2_input_preparation_function.nf'
-include { mapseqDatabases; itsSlots        } from '../lib/nf/mapseq_databases.nf'
 
 
 // Import samplesheetToList from nf-schema //
@@ -58,6 +50,21 @@ include { samplesheetToList                } from 'plugin/nf-schema'
 */
 
 
+// A MAPseq database as a one-item channel of [meta, files], or an empty channel if its prefix is null.
+// The prefix names the files written by reference-databases-preprocessing-pipeline.
+def mapseqDb(prefix, meta) {
+    if (prefix == null) {
+        return channel.empty()
+    }
+    def files = [
+        fasta    : file("${prefix}.fasta",           checkIfExists: true),
+        tax      : file("${prefix}-tax.txt",         checkIfExists: true),
+        otu      : file("${prefix}.otu",             checkIfExists: true),
+        mscluster: file("${prefix}.fasta.mscluster", checkIfExists: true),
+    ]
+    return channel.of([meta, files])
+}
+
 workflow AMPLICON_PIPELINE {
 
     /*
@@ -66,12 +73,12 @@ workflow AMPLICON_PIPELINE {
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     */
 
-    // MAPseq reference databases: [meta, [fasta, tax, otu, mscluster]] per enabled slot
-    mapseq_dbs = channel.fromList(mapseqDatabases(params))
-
-    // Shared MAPseq subworkflows take the database files as [fasta, tax, otu, mscluster, label]
-    mapseq_dbs_in = mapseq_dbs
-        .map { meta, db -> [meta, [db.fasta, db.tax, db.otu, db.mscluster, meta.db_label]] }
+    // MAPseq reference databases. Where each is used is fixed in MAPSEQ_OTU_KRONA and MAPSEQ_ASV_KRONA.
+    silva_ssu = mapseqDb(params.silva_ssu_db, [id: 'silva_ssu', db_label: params.silva_ssu_label, asv_label: params.silva_ssu_asv_label, tax_ranks: 'DADA2-SILVA'])
+    silva_lsu = mapseqDb(params.silva_lsu_db, [id: 'silva_lsu', db_label: params.silva_lsu_label])
+    pr2       = mapseqDb(params.pr2_db,       [id: 'pr2',       db_label: params.pr2_label, asv_label: params.pr2_asv_label, tax_ranks: 'DADA2-PR2'])
+    itsonedb  = mapseqDb(params.itsonedb_db,  [id: 'itsonedb',  db_label: params.itsonedb_label])
+    unite     = mapseqDb(params.unite_db,     [id: 'unite',     db_label: params.unite_label])
 
     // Initialise standard primer library for PIMENTO if user-given//
     // If there are no primers provided, it will fallback to use the default PIMENTO standard primer library
@@ -172,35 +179,18 @@ workflow AMPLICON_PIPELINE {
     ch_versions = ch_versions.mix(MASK_FASTA_SWF.out.versions)
 
     
-    // The next subworkflow is MAPseq annotation + Krona generation for SSU+LSU+ITS //
-
-    // We launch it on all generated fasta files to which we associate one or two target databases:
-    // ssu_fasta for SSU and potential ITS (as 16S and 18S are followed by ITS)
-    // lsu_fasta for LSU and potential ITS (as 23S and 25S/28S are preceded by ITS)
-    // five_eightS_fasta for potential ITS (as it's inbetween ITS1 and ITS2)
-
-    ch_ssu_fasta = DETECT_RNA.out.ssu_fasta
-        .map { meta, fasta ->
-            tuple(meta + [target: 'SSU'], fasta)
-        }
-
-    ch_lsu_fasta = DETECT_RNA.out.lsu_fasta
-        .map { meta, fasta ->
-            tuple(meta + [target: 'LSU'], fasta)
-        }
-
-    ch_five_eightS_fasta = DETECT_RNA.out.five_eightS_fasta
-        .map { meta, fasta ->
-            tuple(meta + [target: 'ITS'], fasta)
-        }
-
-    def all_fasta = ch_ssu_fasta.mix(ch_lsu_fasta,
-                                     ch_five_eightS_fasta)
-
-    mapseq_otu_dbs_in = mapseq_dbs_in.filter{ meta, _db -> meta.run_otu }
+    // OTU taxonomy of SSU, LSU and 5.8S reads, including ITS sanity checking //
+    def no_reads = channel.empty()
     MAPSEQ_OTU_KRONA(
-        all_fasta,
-        mapseq_otu_dbs_in
+        params.skip_otu ? no_reads : DETECT_RNA.out.ssu_fasta,
+        params.skip_otu ? no_reads : DETECT_RNA.out.lsu_fasta,
+        params.skip_otu ? no_reads : DETECT_RNA.out.five_eightS_fasta,
+        MASK_FASTA_SWF.out.masked_out,
+        silva_ssu,
+        silva_lsu,
+        pr2,
+        itsonedb,
+        unite,
     )
     ch_versions = ch_versions.mix(MAPSEQ_OTU_KRONA.out.versions)
 
@@ -260,12 +250,12 @@ workflow AMPLICON_PIPELINE {
 
 
     // ASV taxonomic assignments + generate Krona plots for each run+amp_region //
-    mapseq_asv_dbs_in = mapseq_dbs_in.filter{ meta, _db -> meta.run_asv }
     MAPSEQ_ASV_KRONA(
-        DADA2_SWF.out.dada2_out,
+        params.skip_asv ? channel.empty() : DADA2_SWF.out.dada2_out,
         AMP_REGION_INFERENCE.out.concat_var_regions,
         AMP_REGION_INFERENCE.out.extracted_var_path,
-        mapseq_asv_dbs_in,
+        silva_ssu,
+        pr2,
     )
     ch_versions = ch_versions.mix(MAPSEQ_ASV_KRONA.out.versions)
 
@@ -340,207 +330,17 @@ workflow AMPLICON_PIPELINE {
     
 
     
-    /*****************************/
-    /* ITS sanity check */
-    /****************************/
-    // Keep empty mask files in this channel as well: an empty mask must produce
-    // empty filtered mseq files, rather than allowing the original annotations
-    // to bypass this filtering step.
-    rfam_masked_reads_mseq = MASK_FASTA_SWF.out.masked_out
-
-    its_mseq_to_filter = MAPSEQ_OTU_KRONA.out.mseq
-        .filter { meta, _mseq ->
-            itsSlots().containsKey(meta.db_id)
-        }
-        .map { meta, mseq ->
-            tuple(meta.id, meta, mseq)
-        }
-        .combine(
-            rfam_masked_reads_mseq
-                .map { meta, masked_reads ->
-                    tuple(meta.id, masked_reads)
-                },
-            by: 0
-        )
-        .map { _id, meta, mseq, masked_reads ->
-            tuple(meta, mseq, masked_reads)
-        }
-
-    FILTER_MAPSEQ_BY_MASK(its_mseq_to_filter)
-
-    filtered_its_mseq = FILTER_MAPSEQ_BY_MASK.out.mseq
-
-    its_mseq = filtered_its_mseq
-    .map { meta, mseq ->
-        // Use meta.id+target for the grouping key. This keeps one group per run+target,
-        // even when ITS dbs are launched several times on the same run id.
-        tuple(meta.id, meta.target, [(itsSlots()[meta.db_id]): mseq])
-    }
-    .groupTuple(by: [0, 1])
-    .map { id, target, results_list ->
-        def results = [:]
-
-        results_list.each { result ->
-            result.each { label, mseq ->
-                // Make sure only non-empty mapseq files are included
-                if (mseq.readLines().size() > 1) {
-                    if (!results.containsKey(label))
-                        results[label] = mseq
-                }
-            }
-        }
-        tuple([id: id, target: target], results)
-    }
-    // Exclude empty annotation files
-    .filter { meta, results ->
-        !results.isEmpty()
-    }
-
-    // Merge all mseq and rfam results for the same sample and target into a
-    // single map keyed by its_sanity_checker.py database key (e.g. { 'ITSoneDB': mseq, 'UNITE': mseq,
-    // 'Rfam_SSU_LSU_5_8S': masked_reads })
-    read_assignments = its_mseq
-    .map { meta, results ->
-        tuple(meta.id, meta, results)
-    }
-    // Rfam masking is produced once per run, so combine it with every
-    // target-specific ITS group rather than joining duplicate run ids.
-    .combine(
-        rfam_masked_reads_mseq
-            .map { meta, masked_reads ->
-                tuple(meta.id, masked_reads)
-            },
-        by: 0
-    )
-    .map { id, meta, results, masked_reads ->
-        results['Rfam_SSU_LSU_5_8S'] = masked_reads
-        [meta, results]
-    }
-
-    ITS_SANITY_CHECKER(read_assignments)
-
-    // Keep one target-aware representation of every sanity-check result.
-    // ITSoneDB and UNITE results for the same run+target are checked together,
-    // while different targets remain separate.
-    its_sanity_pass_boolean = ITS_SANITY_CHECKER.out.its_sanity_check_out
-        .splitJson()
-        .map { meta, test_results ->
-            def pass = (
-                test_results["tax_assignment_count_test"] &&
-                test_results["mapping_proportion_test"] &&
-                test_results["rank_proportion_test"]
-            )
-            tuple(meta.id, meta.target, pass)
-        }
-
-    // Derive run-level status from the target-aware sanity results. A run is
-    // considered to have ITS taxonomies when at least one target passes.
-    real_its_runs = its_sanity_pass_boolean
+    // A run has ITS taxonomy when at least one of its targets passes the ITS sanity check
+    real_its_runs = MAPSEQ_OTU_KRONA.out.its_sanity
         .filter { _id, _target, passed -> passed }
         .map { id, _target, _passed -> [id: id] }
         .unique()
 
-    // Identify target-specific ITS sanity checks that failed. The later run-level
-    // status logic suppresses this failure when another target has taxonomy results.
-    its_sanity_check_fails = its_sanity_pass_boolean
+    // Failed target checks. The run status logic below ignores these when the run has other taxonomy results.
+    its_sanity_check_fails = MAPSEQ_OTU_KRONA.out.its_sanity
         .filter { _id, _target, passed -> !passed }
-        .map { id, _target, _failed -> ["${id}", "failed"] }
+        .map { id, _target, _passed -> ["${id}", "failed"] }
         .unique()
-
-    /*****************************/
-    /* Publish OTU results */
-    /****************************/
-
-    // Join all MAPSEQ_OTU_KRONA outputs per sample+db combination
-    otu_all_results = MAPSEQ_OTU_KRONA.out.mseq
-        .join(MAPSEQ_OTU_KRONA.out.krona_input)
-        .join(MAPSEQ_OTU_KRONA.out.biom_out)
-        .join(MAPSEQ_OTU_KRONA.out.html)
-        .filter { _meta, _mseq, krona_input, _biom_out, _html -> (krona_input.size() > 0) }
-
-    // Branch into ITS and non-ITS databases
-    otu_branched = otu_all_results
-        .branch { meta, _mseq, _krona_input, _biom_out, _html ->
-            its: itsSlots().containsKey(meta.db_id)
-            non_its: true
-        }
-
-    // Retain only passing target instances, then merge the surviving MAPseq
-    // files separately by database before regenerating their taxonomy outputs.
-    merged_its_mseq = filtered_its_mseq
-        .map { meta, mseq ->
-            tuple(meta.id, meta.target, meta, mseq)
-        }
-        .combine(its_sanity_pass_boolean, by: [0, 1])
-        .filter { _id, _target, _meta, mseq, passed -> passed && mseq.readLines().size() > 1 }
-        .map { _id, _target, meta, mseq, _passed ->
-            [meta.id, meta.db_id, meta.db_label, meta.target, mseq]
-        }
-        .groupTuple(by: [0, 1, 2])
-        .map { id, db_id, db_label, targets, mseq_files ->
-            tuple(
-                [id: id, db_id: db_id, db_label: db_label, targets: targets],
-                mseq_files
-            )
-        }
-
-    MERGE_MAPSEQ(merged_its_mseq)
-
-    its_db_inputs = mapseq_dbs
-        .filter { meta, _db -> itsSlots().containsKey(meta.id) }
-        .map { meta, db -> tuple(meta.id, db.otu, meta.db_label) }
-
-    // MAPSEQ2BIOM needs the .OTU file from the input db
-    // this step only involves ITS dbs as SSU+LSU mseq files stayed the same
-    merged_its_mapseq2biom_input = MERGE_MAPSEQ.out.mseq
-        .map { meta, mseq -> tuple(meta.db_id, meta, mseq) }
-        .combine(its_db_inputs, by: 0)
-        .multiMap { db_id, meta, mseq, otu, db_label ->
-            mseq_ch: [meta, mseq]
-            db_ch: [otu, db_label]
-        }
-
-    MAPSEQ2BIOM_MERGED(
-        merged_its_mapseq2biom_input.mseq_ch,
-        merged_its_mapseq2biom_input.db_ch,
-    )
-    ch_versions = ch_versions.mix(MAPSEQ2BIOM_MERGED.out.versions)
-
-    KRONA_KTIMPORTTEXT_MERGED(MAPSEQ2BIOM_MERGED.out.krona_input)
-    ch_versions = ch_versions.mix(KRONA_KTIMPORTTEXT_MERGED.out.versions)
-
-    merged_its_results = MERGE_MAPSEQ.out.mseq
-        .join(MAPSEQ2BIOM_MERGED.out.krona_input)
-        .join(MAPSEQ2BIOM_MERGED.out.biom_out)
-        .join(KRONA_KTIMPORTTEXT_MERGED.out.html)
-        .map { meta, mseq, krona_input, biom_out, html ->
-            [meta, mseq, krona_input, biom_out, html]
-        }
-
-    // Publish masked ITS reads once if at least one target instance passes.
-    // List of unique runs passing one or more ITS sanity checks
-    its_run_sanity_pass = its_sanity_pass_boolean
-        .filter { _id, _target, passed -> passed }
-        .map { id, _target, _passed -> [id, true] }
-        .unique()
-
-    passed_masked_out = MASK_FASTA_SWF.out.masked_out
-        .filter { _meta, masked_fasta -> (masked_fasta.size() > 0) }
-        .map { meta, masked_fasta ->
-            [meta.id, meta, masked_fasta]
-        }
-        .combine(its_run_sanity_pass, by: 0)
-        .filter { _id_meta, _meta, _masked_fasta, passed -> passed }
-        .map { _id_meta, meta, masked_fasta, _passed ->
-            tuple(meta, masked_fasta)
-        }
-
-    PUBLISH_MASKED_ITS(passed_masked_out)
-
-    // Publish all non-ITS results + ITS results that pass sanity check
-    publish_otu_input = otu_branched.non_its.mix(merged_its_results)
-    PUBLISH_OTU_RESULTS(publish_otu_input)
-    ch_versions = ch_versions.mix(PUBLISH_OTU_RESULTS.out.versions.first())
 
     /*****************************/
     /* MultiQC reports */
@@ -589,7 +389,7 @@ workflow AMPLICON_PIPELINE {
         }
         .map { meta, final_inputs -> [meta.id, meta, final_inputs] }
         .join(
-            ITS_SANITY_CHECKER.out.its_sanity_check_out_mqc
+            MAPSEQ_OTU_KRONA.out.its_sanity_mqc
                 .map { meta, mqc -> [meta.id, mqc] }
                 .groupTuple(),
             remainder: true
@@ -616,7 +416,7 @@ workflow AMPLICON_PIPELINE {
     )
 
     // generate aggregate summary of all its sanity check outputs
-    study_its_sanity_check_path = ITS_SANITY_CHECKER.out.its_sanity_check_out_mqc
+    study_its_sanity_check_path = MAPSEQ_OTU_KRONA.out.its_sanity_mqc
         .map { _meta, its_sanity_check -> its_sanity_check}
         .collectFile(name: "study_its_sanity_check_mqc.tsv", keepHeader: true, cache: false)
 
@@ -664,11 +464,8 @@ workflow AMPLICON_PIPELINE {
         }
 
     // label runs that have SSU/LSU taxonomies (non-ITS OTU results)
-    has_ssu_lsu_taxonomies = otu_branched.non_its
-        .map { meta, _mseq, _krona_input, _biom_out, _html ->
-            [meta.subMap('id'), "has_ssu_lsu_taxonomies"]
-        }
-        .unique()
+    has_ssu_lsu_taxonomies = MAPSEQ_OTU_KRONA.out.ssu_lsu_runs
+        .map { run -> [run, "has_ssu_lsu_taxonomies"] }
 
     // get status of runs that reach DADA2 but might fail for quality reasons
     dada2_stats_fail = DADA2_SWF.out.dada2_stats_fail.map { meta, stats_fail ->
