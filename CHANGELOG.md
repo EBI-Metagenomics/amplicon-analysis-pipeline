@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Breaking:** `params.mapseq_databases` is replaced by five fixed database slots (`silva_ssu_db`, `silva_lsu_db`, `pr2_db`, `itsonedb_db`, `unite_db`), each set to a file prefix, plus `<slot>_label`, `silva_ssu_asv_label`, `pr2_asv_label`, `skip_otu` and `skip_asv`. A database's role comes from its slot, not its label. Old configs fail at startup with a migration message.
+- Fixed: an ITS database with a non-default label skipped masking and the ITS sanity check and was published unfiltered.
 - Include pipeline and Nextflow versions, a methods description, and core tool citations in per-run and study MultiQC reports alongside the existing software versions, without including command lines or parameter paths.
 
 ## v6.2 - [2026/09/08]

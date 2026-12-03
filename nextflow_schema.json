@@ -156,6 +156,81 @@
         }
       }
     },
+    "mapseq_dbs": {
+      "title": "MAPseq reference databases",
+      "type": "object",
+      "description": "One file prefix per database. A database's role (target region, ASV use, ITS checks) is fixed by its parameter; labels only name outputs.",
+      "properties": {
+        "silva_ssu_db": {
+          "type": "string",
+          "description": "SILVA SSU MAPseq database prefix (SSU; also used for ASVs).",
+          "help_text": "Prefix of the four MAPseq files from reference-databases-preprocessing-pipeline: `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster` (e.g. `/dbs/unite_9.0/UNITE`). Leave unset to disable this database."
+        },
+        "silva_lsu_db": {
+          "type": "string",
+          "description": "SILVA LSU MAPseq database prefix (LSU).",
+          "help_text": "Prefix of the four MAPseq files from reference-databases-preprocessing-pipeline: `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster` (e.g. `/dbs/unite_9.0/UNITE`). Leave unset to disable this database."
+        },
+        "pr2_db": {
+          "type": "string",
+          "description": "PR2 MAPseq database prefix (SSU; also used for ASVs).",
+          "help_text": "Prefix of the four MAPseq files from reference-databases-preprocessing-pipeline: `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster` (e.g. `/dbs/unite_9.0/UNITE`). Leave unset to disable this database."
+        },
+        "itsonedb_db": {
+          "type": "string",
+          "description": "ITSoneDB MAPseq database prefix (ITS).",
+          "help_text": "Prefix of the four MAPseq files from reference-databases-preprocessing-pipeline: `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster` (e.g. `/dbs/unite_9.0/UNITE`). Leave unset to disable this database."
+        },
+        "unite_db": {
+          "type": "string",
+          "description": "UNITE MAPseq database prefix (ITS).",
+          "help_text": "Prefix of the four MAPseq files from reference-databases-preprocessing-pipeline: `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster` (e.g. `/dbs/unite_9.0/UNITE`). Leave unset to disable this database."
+        },
+        "silva_ssu_label": {
+          "type": "string",
+          "default": "SILVA-SSU",
+          "description": "Label used to name OTU outputs of the `silva_ssu_db` database."
+        },
+        "silva_lsu_label": {
+          "type": "string",
+          "default": "SILVA-LSU",
+          "description": "Label used to name OTU outputs of the `silva_lsu_db` database."
+        },
+        "pr2_label": {
+          "type": "string",
+          "default": "PR2",
+          "description": "Label used to name OTU outputs of the `pr2_db` database."
+        },
+        "itsonedb_label": {
+          "type": "string",
+          "default": "ITSoneDB",
+          "description": "Label used to name OTU outputs of the `itsonedb_db` database."
+        },
+        "unite_label": {
+          "type": "string",
+          "default": "UNITE",
+          "description": "Label used to name OTU outputs of the `unite_db` database."
+        },
+        "silva_ssu_asv_label": {
+          "type": "string",
+          "default": "DADA2-SILVA",
+          "description": "Label used to name ASV outputs of the `silva_ssu_db` database."
+        },
+        "pr2_asv_label": {
+          "type": "string",
+          "default": "DADA2-PR2",
+          "description": "Label used to name ASV outputs of the `pr2_db` database."
+        },
+        "skip_otu": {
+          "type": "boolean",
+          "description": "Skip OTU (read) taxonomic assignment against all MAPseq databases."
+        },
+        "skip_asv": {
+          "type": "boolean",
+          "description": "Skip ASV taxonomic assignment against all MAPseq databases."
+        }
+      }
+    },
     "max_job_request_options": {
       "title": "Max job request options",
       "type": "object",
@@ -201,6 +276,9 @@
     },
     {
       "$ref": "#/$defs/ref_dbs"
+    },
+    {
+      "$ref": "#/$defs/mapseq_dbs"
     },
     {
       "$ref": "#/$defs/max_job_request_options"

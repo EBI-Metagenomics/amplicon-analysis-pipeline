@@ -95,25 +95,24 @@ SRR17062740,/path/to/reads/SRR17062740_1.fastq.gz,/path/to/reads/SRR17062740_2.f
 
 ### Defining reference MAPseq databases
 
-MAPseq databases for assigning taxonomy to sequences (i.e. reads or ASVs) are defined in a Nextflow config file as parameters. These definitions must adhere to a structure which describes
+MAPseq databases for assigning taxonomy to sequences (i.e. reads or ASVs) are set with one parameter per database slot. Each slot has a fixed role:
 
-1. filepaths
-2. flags determining how the database will be used by the pipeline
-3. labels for naming results files
+| Slot parameter | Default label | Target | ASVs (default ASV label) |
+| -------------- | ------------- | ------ | ------------------------ |
+| `silva_ssu_db` | `SILVA-SSU`   | SSU    | yes (`DADA2-SILVA`)      |
+| `silva_lsu_db` | `SILVA-LSU`   | LSU    | no                       |
+| `pr2_db`       | `PR2`         | SSU    | yes (`DADA2-PR2`)        |
+| `itsonedb_db`  | `ITSoneDB`    | ITS    | no                       |
+| `unite_db`     | `UNITE`       | ITS    | no                       |
 
-The structure is as follows:
+- `<slot>_db`: file prefix of the database. The pipeline expects `<prefix>.fasta`, `<prefix>-tax.txt`, `<prefix>.otu` and `<prefix>.fasta.mscluster`, as unpacked from the database tarballs (e.g. `--unite_db /dbs/unite_9.0/UNITE`). Leave it unset to disable that slot.
+- `<slot>_label`: names the OTU outputs (`taxonomy-summary/<label>/`).
+- `silva_ssu_asv_label`, `pr2_asv_label`: name the ASV outputs.
+- `skip_otu`, `skip_asv`: turn OTU or ASV assignment off for all databases.
 
-- `params.mapseq_databases`
-  - `<database_name>`
-    - `fasta`: filepath of MAPseq FASTA file containing reference sequences
-    - `tax`: filepath of MAPseq taxonomy of reference sequences
-    - `otu`: filepath of MAPseq pre-clustered OTU reference
-    - `mscluster`: filepath of MAPseq pre-computed k-mer clustering reference
-    - `run_otu`: true/false for whether this database is used to run OTU analysis
-    - `run_asv`: true/false for whether this database is used to run ASV analysis
-    - `label`: label to be used for naming OTU analysis outputs
-    - `asv_label`: label to be used for naming ASV analysis outputs (Required only if `run_asv = true`)
-    - `tax_ranks`: taxonomy rank mode to use for ASV MAPseq output (`DADA2-SILVA` or `DADA2-PR2`; required only if `run_asv = true`)
+To use a custom database, put it in the slot with the matching role and override that slot's label. ITS slots are always masked and sanity-checked, whatever their label.
+
+`params.mapseq_databases` was removed in v6.3.0. To migrate, set `<slot>_db` to the old `fasta` path without `.fasta`.
 
 Examples can be found in `conf/test_dbs.config`.
 

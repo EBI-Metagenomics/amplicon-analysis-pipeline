@@ -45,6 +45,7 @@ include { MULTIQC as MULTIQC_STUDY         } from '../modules/nf-core/multiqc/ma
 
 // Import dada2 input preparation function (it's very big and deserved to be in its own file) //
 include { dada2_input_preparation_function } from '../lib/nf/dada2_input_preparation_function.nf'
+include { mapseqDatabases; itsSlots        } from '../lib/nf/mapseq_databases.nf'
 
 
 // Import samplesheetToList from nf-schema //
@@ -65,49 +66,12 @@ workflow AMPLICON_PIPELINE {
     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     */
 
-    // Parse config to get amplicon reference databases
-    mapseq_dbs_in = channel
-        .from(
-            params.mapseq_databases.collect { k, v ->
-                if (v instanceof Map) {
-                    if (v.containsKey('label')) {
-                        return [[id: k], v]
-                    }
-                }
-            }
-        )
-        .filter { it -> it }
-        .map { meta, fields -> 
-            if (fields.run_asv) {
-                if (!fields.containsKey('asv_label')) {
-                    throw new IllegalArgumentException("ASV database '${meta.id}' has run_asv=true but no asv_label")
-                }
-                if (!fields.containsKey('tax_ranks')) {
-                    throw new IllegalArgumentException("ASV database '${meta.id}' has run_asv=true but no tax_ranks")
-                }
-                if (!(fields.tax_ranks in ['DADA2-SILVA', 'DADA2-PR2'])) {
-                    throw new IllegalArgumentException("ASV database '${meta.id}' has unsupported tax_ranks '${fields.tax_ranks}'. Expected DADA2-SILVA or DADA2-PR2")
-                }
-            }
-            def asv_meta = fields.run_asv ? ['asv_label': fields.asv_label, 'tax_ranks': fields.tax_ranks] : []
-            def extra_meta = [
-                'target': fields.target,
-                'db_label': fields.label,
-                'run_asv': fields.run_asv,
-                'run_otu': fields.run_otu,
-            ]
+    // MAPseq reference databases: [meta, [fasta, tax, otu, mscluster]] per enabled slot
+    mapseq_dbs = channel.fromList(mapseqDatabases(params))
 
-            [
-                meta + extra_meta + asv_meta, 
-                tuple(
-                    file(fields.fasta), 
-                    file(fields.tax), 
-                    file(fields.otu), 
-                    file(fields.mscluster), 
-                    fields.label
-                )
-            ]
-        }
+    // Shared MAPseq subworkflows take the database files as [fasta, tax, otu, mscluster, label]
+    mapseq_dbs_in = mapseq_dbs
+        .map { meta, db -> [meta, [db.fasta, db.tax, db.otu, db.mscluster, meta.db_label]] }
 
     // Initialise standard primer library for PIMENTO if user-given//
     // If there are no primers provided, it will fallback to use the default PIMENTO standard primer library
@@ -386,7 +350,7 @@ workflow AMPLICON_PIPELINE {
 
     its_mseq_to_filter = MAPSEQ_OTU_KRONA.out.mseq
         .filter { meta, _mseq ->
-            meta.db_label in ['ITSoneDB', 'UNITE']
+            itsSlots().containsKey(meta.db_id)
         }
         .map { meta, mseq ->
             tuple(meta.id, meta, mseq)
@@ -410,7 +374,7 @@ workflow AMPLICON_PIPELINE {
     .map { meta, mseq ->
         // Use meta.id+target for the grouping key. This keeps one group per run+target,
         // even when ITS dbs are launched several times on the same run id.
-        tuple(meta.id, meta.target, [(meta.db_label): mseq])
+        tuple(meta.id, meta.target, [(itsSlots()[meta.db_id]): mseq])
     }
     .groupTuple(by: [0, 1])
     .map { id, target, results_list ->
@@ -433,7 +397,7 @@ workflow AMPLICON_PIPELINE {
     }
 
     // Merge all mseq and rfam results for the same sample and target into a
-    // single map keyed by db label (e.g. { 'ITSoneDB': mseq, 'UNITE': mseq,
+    // single map keyed by its_sanity_checker.py database key (e.g. { 'ITSoneDB': mseq, 'UNITE': mseq,
     // 'Rfam_SSU_LSU_5_8S': masked_reads })
     read_assignments = its_mseq
     .map { meta, results ->
@@ -497,8 +461,8 @@ workflow AMPLICON_PIPELINE {
     // Branch into ITS and non-ITS databases
     otu_branched = otu_all_results
         .branch { meta, _mseq, _krona_input, _biom_out, _html ->
-            its: meta.db_label in ["ITSoneDB", "UNITE"]
-            non_its: meta.db_label !in ["ITSoneDB", "UNITE"]
+            its: itsSlots().containsKey(meta.db_id)
+            non_its: true
         }
 
     // Retain only passing target instances, then merge the surviving MAPseq
@@ -522,12 +486,9 @@ workflow AMPLICON_PIPELINE {
 
     MERGE_MAPSEQ(merged_its_mseq)
 
-    its_db_inputs = mapseq_dbs_in
-        .filter { meta, _db_files -> meta.db_label in ['ITSoneDB', 'UNITE'] }
-        .map { meta, db_files ->
-            def (_fasta, _tax, otu, _mscluster, _label) = db_files
-            tuple(meta.id, otu, meta.db_label)
-        }
+    its_db_inputs = mapseq_dbs
+        .filter { meta, _db -> itsSlots().containsKey(meta.id) }
+        .map { meta, db -> tuple(meta.id, db.otu, meta.db_label) }
 
     // MAPSEQ2BIOM needs the .OTU file from the input db
     // this step only involves ITS dbs as SSU+LSU mseq files stayed the same
