@@ -663,11 +663,13 @@ nextflow_pipeline {
 
         tag "its + custom label"
 
+        // A config file, not params: nf-test's params file replaces the whole mapseq_dbs map
+        options "-c ${projectDir}/tests/its_custom_label.config"
+
         when {
             params {
                 input  = "${projectDir}/assets/test-fixtures/samplesheets/test_samplesheet_ITS.csv"
                 outdir = "$outputDir"
-                unite_label = "MyITS"
                 tax_assignment_count_test_threshold = 5
                 mapping_proportion_test_threshold   = 0.5
                 rank_proportion_test_threshold      = 0.1

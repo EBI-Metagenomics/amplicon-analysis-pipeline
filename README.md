@@ -95,7 +95,7 @@ SRR17062740,/path/to/reads/SRR17062740_1.fastq.gz,/path/to/reads/SRR17062740_2.f
 
 ### Defining reference MAPseq databases
 
-MAPseq databases for assigning taxonomy to sequences (i.e. reads or ASVs) are set with four file parameters per database. Each database has a fixed role:
+MAPseq databases for assigning taxonomy to sequences (i.e. reads or ASVs) are set under `params.mapseq_dbs`. Each database has a fixed role:
 
 | Database    | Default label | Target | ASVs (default ASV label) |
 | ----------- | ------------- | ------ | ------------------------ |
@@ -105,14 +105,27 @@ MAPseq databases for assigning taxonomy to sequences (i.e. reads or ASVs) are se
 | `itsonedb`  | `ITSoneDB`    | ITS    | no                       |
 | `unite`     | `UNITE`       | ITS    | no                       |
 
-- `<db>_fasta`, `<db>_tax`, `<db>_otu`, `<db>_mscluster`: the database files (e.g. `UNITE.fasta`, `UNITE-tax.txt`, `UNITE.otu`, `UNITE.fasta.mscluster` from the UNITE tarball). Leave `<db>_fasta` unset to disable that database.
-- `<db>_label`: names the OTU outputs (`taxonomy-summary/<label>/`).
-- `silva_ssu_asv_label`, `pr2_asv_label`: name the ASV outputs.
+```groovy
+params {
+    mapseq_dbs {
+        unite {
+            fasta     = "/dbs/unite_9.0/UNITE.fasta"
+            tax       = "/dbs/unite_9.0/UNITE-tax.txt"
+            otu       = "/dbs/unite_9.0/UNITE.otu"
+            mscluster = "/dbs/unite_9.0/UNITE.fasta.mscluster"
+            label     = "UNITE"         // names the OTU outputs (taxonomy-summary/<label>/)
+        }
+        // silva_ssu and pr2 also take asv_label, which names the ASV outputs
+    }
+}
+```
+
+- Leave a database's `fasta` unset to disable it. Single values can be set on the command line, e.g. `--mapseq_dbs.unite.label MyITS`.
 - `skip_otu`, `skip_asv`: turn OTU or ASV assignment off for all databases.
 
 To use a custom database, put it in the database with the matching role and override its label. ITS databases are always masked and sanity-checked, whatever their label.
 
-`params.mapseq_databases` was removed in v6.3.0. To migrate, copy each entry's `fasta`, `tax`, `otu` and `mscluster` paths to `<db>_fasta`, `<db>_tax`, `<db>_otu` and `<db>_mscluster`.
+`params.mapseq_databases` was removed in v6.3.0. To migrate, rename it to `mapseq_dbs`, rename `itsone` to `itsonedb`, and drop each entry's `target`, `run_otu`, `run_asv` and `tax_ranks` (use `skip_otu` / `skip_asv` instead).
 
 Examples can be found in `conf/test_dbs.config`.
 

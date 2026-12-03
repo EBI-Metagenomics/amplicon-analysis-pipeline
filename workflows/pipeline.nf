@@ -60,53 +60,54 @@ workflow AMPLICON_PIPELINE {
 
     // MAPseq reference databases: one [meta, files] item each, or empty when its fasta isn't set.
     // Which reads each database annotates is fixed in MAPSEQ_OTU_KRONA and MAPSEQ_ASV_KRONA.
-    silva_ssu = params.silva_ssu_fasta == null ? channel.empty() : channel.of([
-        [id: 'silva_ssu', db_label: params.silva_ssu_label, asv_label: params.silva_ssu_asv_label, tax_ranks: 'DADA2-SILVA'],
+    def dbs = params.mapseq_dbs
+    silva_ssu = dbs.silva_ssu.fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_ssu', db_label: dbs.silva_ssu.label, asv_label: dbs.silva_ssu.asv_label, tax_ranks: 'DADA2-SILVA'],
         [
-            fasta    : file(params.silva_ssu_fasta,     checkIfExists: true),
-            tax      : file(params.silva_ssu_tax,       checkIfExists: true),
-            otu      : file(params.silva_ssu_otu,       checkIfExists: true),
-            mscluster: file(params.silva_ssu_mscluster, checkIfExists: true),
+            fasta    : file(dbs.silva_ssu.fasta,     checkIfExists: true),
+            tax      : file(dbs.silva_ssu.tax,       checkIfExists: true),
+            otu      : file(dbs.silva_ssu.otu,       checkIfExists: true),
+            mscluster: file(dbs.silva_ssu.mscluster, checkIfExists: true),
         ],
     ])
 
-    silva_lsu = params.silva_lsu_fasta == null ? channel.empty() : channel.of([
-        [id: 'silva_lsu', db_label: params.silva_lsu_label],
+    silva_lsu = dbs.silva_lsu.fasta == null ? channel.empty() : channel.of([
+        [id: 'silva_lsu', db_label: dbs.silva_lsu.label],
         [
-            fasta    : file(params.silva_lsu_fasta,     checkIfExists: true),
-            tax      : file(params.silva_lsu_tax,       checkIfExists: true),
-            otu      : file(params.silva_lsu_otu,       checkIfExists: true),
-            mscluster: file(params.silva_lsu_mscluster, checkIfExists: true),
+            fasta    : file(dbs.silva_lsu.fasta,     checkIfExists: true),
+            tax      : file(dbs.silva_lsu.tax,       checkIfExists: true),
+            otu      : file(dbs.silva_lsu.otu,       checkIfExists: true),
+            mscluster: file(dbs.silva_lsu.mscluster, checkIfExists: true),
         ],
     ])
 
-    pr2 = params.pr2_fasta == null ? channel.empty() : channel.of([
-        [id: 'pr2', db_label: params.pr2_label, asv_label: params.pr2_asv_label, tax_ranks: 'DADA2-PR2'],
+    pr2 = dbs.pr2.fasta == null ? channel.empty() : channel.of([
+        [id: 'pr2', db_label: dbs.pr2.label, asv_label: dbs.pr2.asv_label, tax_ranks: 'DADA2-PR2'],
         [
-            fasta    : file(params.pr2_fasta,     checkIfExists: true),
-            tax      : file(params.pr2_tax,       checkIfExists: true),
-            otu      : file(params.pr2_otu,       checkIfExists: true),
-            mscluster: file(params.pr2_mscluster, checkIfExists: true),
+            fasta    : file(dbs.pr2.fasta,           checkIfExists: true),
+            tax      : file(dbs.pr2.tax,             checkIfExists: true),
+            otu      : file(dbs.pr2.otu,             checkIfExists: true),
+            mscluster: file(dbs.pr2.mscluster,       checkIfExists: true),
         ],
     ])
 
-    itsonedb = params.itsonedb_fasta == null ? channel.empty() : channel.of([
-        [id: 'itsonedb', db_label: params.itsonedb_label],
+    itsonedb = dbs.itsonedb.fasta == null ? channel.empty() : channel.of([
+        [id: 'itsonedb', db_label: dbs.itsonedb.label],
         [
-            fasta    : file(params.itsonedb_fasta,     checkIfExists: true),
-            tax      : file(params.itsonedb_tax,       checkIfExists: true),
-            otu      : file(params.itsonedb_otu,       checkIfExists: true),
-            mscluster: file(params.itsonedb_mscluster, checkIfExists: true),
+            fasta    : file(dbs.itsonedb.fasta,      checkIfExists: true),
+            tax      : file(dbs.itsonedb.tax,        checkIfExists: true),
+            otu      : file(dbs.itsonedb.otu,        checkIfExists: true),
+            mscluster: file(dbs.itsonedb.mscluster,  checkIfExists: true),
         ],
     ])
 
-    unite = params.unite_fasta == null ? channel.empty() : channel.of([
-        [id: 'unite', db_label: params.unite_label],
+    unite = dbs.unite.fasta == null ? channel.empty() : channel.of([
+        [id: 'unite', db_label: dbs.unite.label],
         [
-            fasta    : file(params.unite_fasta,     checkIfExists: true),
-            tax      : file(params.unite_tax,       checkIfExists: true),
-            otu      : file(params.unite_otu,       checkIfExists: true),
-            mscluster: file(params.unite_mscluster, checkIfExists: true),
+            fasta    : file(dbs.unite.fasta,         checkIfExists: true),
+            tax      : file(dbs.unite.tax,           checkIfExists: true),
+            otu      : file(dbs.unite.otu,           checkIfExists: true),
+            mscluster: file(dbs.unite.mscluster,     checkIfExists: true),
         ],
     ])
 
