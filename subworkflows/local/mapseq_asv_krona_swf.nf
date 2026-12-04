@@ -8,6 +8,33 @@ include { KRONA_KTIMPORTTEXT        } from '../../modules/ebi-metagenomics/krona
     ASV taxonomy with MAPseq against SILVA-SSU and PR2, then per-region (and, for
     multi-region runs, concatenated-region) taxonomy counts and Krona plots.
 
+    dada2_output  one item per run, all regions
+      │
+      ▼
+    MAPSEQ  ASV seqs vs SILVA-SSU, PR2
+      │
+      ▼
+    MAPSEQ2ASVTABLE  one table per run + database, all regions
+      │
+      ├──► per_region_input ───────────────────────┐
+      │      one per run + region + database       │
+      │      + dada2_output, split by region       │
+      │      + extracted_var_path for that region  │
+      │                                            │
+      └──► concat_input ───────────────────────────┤
+             one per run + database                │
+             multi-region runs only                │
+             + dada2_output                        │
+             + concat_var_regions                  │
+                                                   ▼
+                                       MAKE_ASV_TAX_COUNT_TABLES
+                                                   │
+                                                   ▼
+                                           KRONA_KTIMPORTTEXT
+
+    A run with two regions and both databases gives 2 x 2 per-region + 2 concatenated
+    = 6 MAKE_ASV_TAX_COUNT_TABLES jobs; a single-region run gets 2.
+
     Each database channel holds one [db_meta, db] item, or nothing if it is disabled.
 */
 workflow MAPSEQ_ASV_KRONA {
@@ -41,7 +68,7 @@ workflow MAPSEQ_ASV_KRONA {
             .map { meta, table -> [meta.subMap('id', 'single_end', 'var_regions_size'), meta.var_region, meta.asv_label, table] }
 
         // Per region: [meta, var_region, maps, filt_reads, extracted_var, asv_label, table]
-        region_input = dada2_output
+        per_region_input = dada2_output
             .map { meta, maps, _asv_seqs, filt_reads ->
                 [meta.subMap('id', 'single_end', 'var_regions_size'), meta.var_region, maps, filt_reads] }
             .transpose(by: 1)
@@ -66,7 +93,7 @@ workflow MAPSEQ_ASV_KRONA {
             .map { _run, meta, maps, filt_reads, asv_label, table, concat_str, concat_vars ->
                 [meta + [var_region: concat_str, asv_label: asv_label], maps, table, filt_reads, concat_vars, asv_label] }
 
-        MAKE_ASV_TAX_COUNT_TABLES(region_input.mix(concat_input))
+        MAKE_ASV_TAX_COUNT_TABLES(per_region_input.mix(concat_input))
         ch_versions = ch_versions.mix(MAKE_ASV_TAX_COUNT_TABLES.out.versions.first())
 
         KRONA_KTIMPORTTEXT(MAKE_ASV_TAX_COUNT_TABLES.out.asv_krona_counts)

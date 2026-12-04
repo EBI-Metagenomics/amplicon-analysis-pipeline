@@ -15,7 +15,37 @@ include { PUBLISH_MASKED_ITS    } from '../../modules/local/publish_masked_its/m
       5.8S reads ->                 ITSoneDB, UNITE   (5.8S sits between ITS1 and ITS2)
 
     ITS results are filtered by the rRNA mask, sanity-checked per run+target, and the
-    passing targets are merged per database before publishing.
+    passing targets are merged per database before publishing:
+
+    SSU reads ───┬──► MAPSEQ  SILVA-SSU, PR2 ───────────────────────────┐
+    LSU reads ───┼──► MAPSEQ  SILVA-LSU ────────────────────────────────┤
+    5.8S reads ──┤                                                      │
+                 └──► MAPSEQ  ITSoneDB, UNITE (one job per target)      │
+                        │                                               │
+                        ▼                                               │
+    masked reads ──┬─► FILTER_MAPSEQ_BY_MASK                            │
+                   │     drop annotations outside the mask,             │
+                   │     then drop header-only results                  │
+                   │    │                                               │
+                   │    ▼                                               │
+                   ├─► ITS_SANITY_CHECKER                               │
+                   │     per run + target: UNITE + ITSoneDB + mask      │
+                   │    │                                               │
+                   │    ├─► MERGE_MAPSEQ ───────────────────────────────┤
+                   │    │     filtered results of passing targets,      │
+                   │    │     per run + database                        │
+                   │    ▼                                               │
+                   └──► PUBLISH_MASKED_ITS                              │
+                          runs where any target passed                  │
+                                                                        ▼
+                                                                   MAPSEQ2BIOM
+                                                                        │
+                                                                        ▼
+                                                                KRONA_KTIMPORTTEXT
+                                                                        │
+                                                                        ▼
+                                                               PUBLISH_OTU_RESULTS
+                                                                 non-empty only
 
     Each database channel holds one [db_meta, db] item, or nothing if it is disabled.
 */

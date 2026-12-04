@@ -125,7 +125,7 @@ params {
 
 To use a custom database, put it in the database with the matching role and override its label. ITS databases are always masked and sanity-checked, whatever their label.
 
-`params.mapseq_databases` was removed in v6.3.0. To migrate, rename it to `mapseq_dbs`, rename `itsone` to `itsonedb`, and drop each entry's `target`, `run_otu`, `run_asv` and `tax_ranks` (use `skip_otu` / `skip_asv` instead).
+`params.mapseq_databases` was removed in v6.2.5. To migrate, rename it to `mapseq_dbs`, rename `itsone` to `itsonedb`, and drop each entry's `target`, `run_otu`, `run_asv` and `tax_ranks` (use `skip_otu` / `skip_asv` instead).
 
 Examples can be found in `conf/test_dbs.config`.
 
