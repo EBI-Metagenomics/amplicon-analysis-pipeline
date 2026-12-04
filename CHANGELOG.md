@@ -5,6 +5,7 @@
 - **Config change:** `params.mapseq_databases` is replaced by `params.mapseq_dbs` with five fixed databases (`silva_ssu`, `silva_lsu`, `pr2`, `itsonedb`, `unite`), each with `fasta`, `tax`, `otu`, `mscluster`, `label` and (SILVA SSU, PR2) `asv_label`; `skip_otu` and `skip_asv` replace the per-database run flags. Which reads each database annotates is fixed in the pipeline, not set by its label. Old configs fail parameter validation; see the README for how to migrate.
 - Parameters that aren't in `nextflow_schema.json` (e.g. a mistyped `--unite_dbs`) now stop the run instead of only warning. The nf-schema settings moved to the `validation {}` config scope, where nf-schema 2 reads them.
 - Fixed: an ITS database with a non-default label skipped masking and the ITS sanity check and was published unfiltered.
+- Fixed: `ITS_SANITY_CHECKER` now stages its input files, so it no longer needs a shared filesystem. `its_sanity_checker.py` takes `--itsonedb_mseq`, `--unite_mseq` and `--its_reads` instead of a JSON of paths.
 - Include pipeline and Nextflow versions, a methods description, and core tool citations in per-run and study MultiQC reports alongside the existing software versions, without including command lines or parameter paths.
 
 ## v6.2 - [2026/09/08]

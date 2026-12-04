@@ -101,25 +101,24 @@ workflow MAPSEQ_OTU_KRONA {
             .map { _id, meta, its_mseq, masked -> [meta, its_mseq, masked] }
     )
 
-    // Drop header-only files
+    // Drop files with no hits (just the header line)
+    // ponytail: countLines() streams each file in the driver; emit a hit count from the task if that gets slow
     filtered_its = FILTER_MAPSEQ_BY_MASK.out.mseq
-        .filter { _meta, its_mseq -> its_mseq.readLines().size() > 1 }
+        .filter { _meta, its_mseq -> its_mseq.countLines() > 1 }
         .branch { meta, _mseq ->
             unite: meta.db_id == 'unite'
             itsonedb: meta.db_id == 'itsonedb'
         }
 
-    // One check per run+target, keyed as its_sanity_checker.py expects
-    read_assignments = filtered_its.unite.map { meta, its_mseq -> [meta.subMap('id', 'target'), its_mseq] }
-        .join(filtered_its.itsonedb.map { meta, its_mseq -> [meta.subMap('id', 'target'), its_mseq] }, remainder: true)
-        .map { run_target, unite_mseq, itsonedb_mseq ->
-            def results = [UNITE: unite_mseq, ITSoneDB: itsonedb_mseq].findAll { _db, its_mseq -> its_mseq != null }
-            [run_target.id, run_target, results]
-        }
+    // One check per run+target, with [] for a database that has no hits.
+    // A run+target where neither database has hits is never checked, so it records no failure.
+    its_check_input = filtered_its.itsonedb.map { meta, its_mseq -> [meta.subMap('id', 'target'), its_mseq] }
+        .join(filtered_its.unite.map { meta, its_mseq -> [meta.subMap('id', 'target'), its_mseq] }, remainder: true)
+        .map { run_target, itsonedb_mseq, unite_mseq -> [run_target.id, run_target, itsonedb_mseq ?: [], unite_mseq ?: []] }
         .combine(masked_reads_by_run, by: 0)
-        .map { _id, run_target, results, masked -> [run_target, results + [Rfam_SSU_LSU_5_8S: masked]] }
+        .map { _id, run_target, itsonedb_mseq, unite_mseq, its_reads -> [run_target, itsonedb_mseq, unite_mseq, its_reads] }
 
-    ITS_SANITY_CHECKER(read_assignments)
+    ITS_SANITY_CHECKER(its_check_input)
 
     its_sanity = ITS_SANITY_CHECKER.out.its_sanity_check_out
         .splitJson()

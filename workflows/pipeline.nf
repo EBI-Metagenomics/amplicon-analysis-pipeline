@@ -23,6 +23,7 @@ include { CONCAT_PRIMER_CUTADAPT           } from '../subworkflows/local/concat_
 include { DADA2_SWF                        } from '../subworkflows/local/dada2_swf.nf'
 include { MAPSEQ_OTU_KRONA                 } from '../subworkflows/local/mapseq_otu_krona_swf.nf'
 include { MAPSEQ_ASV_KRONA                 } from '../subworkflows/local/mapseq_asv_krona_swf.nf'
+include { RUN_STATUS                       } from '../subworkflows/local/run_status.nf'
 include { MAKE_ASV_COUNT_TABLES            } from '../modules/local/make_asv_count_tables/main'
 
 
@@ -363,18 +364,6 @@ workflow AMPLICON_PIPELINE {
     
 
     
-    // A run has ITS taxonomy when at least one of its targets passes the ITS sanity check
-    real_its_runs = MAPSEQ_OTU_KRONA.out.its_sanity
-        .filter { _id, _target, passed -> passed }
-        .map { id, _target, _passed -> [id: id] }
-        .unique()
-
-    // Failed target checks. The run status logic below ignores these when the run has other taxonomy results.
-    its_sanity_check_fails = MAPSEQ_OTU_KRONA.out.its_sanity
-        .filter { _id, _target, passed -> !passed }
-        .map { id, _target, _passed -> ["${id}", "failed"] }
-        .unique()
-
     /*****************************/
     /* MultiQC reports */
     /****************************/
@@ -482,132 +471,14 @@ workflow AMPLICON_PIPELINE {
     /****************************/
 
 
-    // Runs can fail ITS sanity checking, but still have taxonomy results for various reasons
-    // So we can't just automatically assign runs that fail ITS sanity checking as failed runs
-    // And we definitely don't want runs that are labeled as succeeding and failing at the same time
-    // The next bits of processing will handle this by grabbing all runs that have any kind of
-    // taxonomic assignment results (SSU/LSU/ITS/ASV) and these will make up the subset of
-    // passed runs. We will then filter out any runs that fail ITS sanity checking but are
-    // in this subset of successful runs.
-
-    // label runs that have ITS taxonomies (succeed at ITS sanity checking)
-    passed_its_checks = real_its_runs
-        .map{ meta ->
-            [meta, "has_its_taxonomies"]
-        }
-
-    // label runs that have SSU/LSU taxonomies (non-ITS OTU results)
-    has_ssu_lsu_taxonomies = MAPSEQ_OTU_KRONA.out.ssu_lsu_runs
-        .map { run -> [run, "has_ssu_lsu_taxonomies"] }
-
-    // get status of runs that reach DADA2 but might fail for quality reasons
-    dada2_stats_fail = DADA2_SWF.out.dada2_stats_fail.map { meta, stats_fail ->
-        def key = meta.subMap('id')
-        return [key, ["stats_fail": stats_fail]]
-    }
-
-    dada2_stats_fail
-        .map{ meta, stats_fail ->
-            if (stats_fail["stats_fail"] == "true"){
-                [meta, "dada2_stats_fail"]
-            }
-            else{
-                [meta, "has_dada2_results"]
-            }
-        }
-        .set{ has_dada2_results }
-
-    // groups all runs that have some taxonomy results
-    all_taxonomy_results = has_dada2_results
-        .mix(passed_its_checks, has_ssu_lsu_taxonomies)
-        .groupTuple()
-        .branch {
-            _meta, results ->
-                invalid: results.size() == 1 && results[0] == "dada2_stats_fail"
-                valid: true
-            // to remove cases where the only result a run has is "dada2_stats_fail" i.e. no OTU results either
-        }
-
-    // Extract passed runs, describe whether those passed runs also ASV results //
-    // Rules are:
-    //      if you have DADA2 results and SSU/LSU taxonomy results, you have `all_results`
-    //      if you don't have DADA2 results but have ITS/SSU/LSU results
-    //          if you have the dada2_stats_fail status, you have `dada2_stats_fail`
-    //          if you don't have the dada2_stats_fail status, it means you have `no_asvs`
-    final_passed_runs = all_taxonomy_results.valid
-        .map { meta, results ->
-            if ("has_dada2_results" in results &&
-                ("has_ssu_lsu_taxonomies" in results || "has_its_taxonomies" in results)) {
-                return "${meta.id},all_results"
-            }
-            else if ("has_dada2_results" in results) {
-                return "${meta.id},asvs_only"
-            }
-            else if ("has_its_taxonomies" in results || "has_ssu_lsu_taxonomies" in results) {
-                if ("dada2_stats_fail" in results) {
-                    return "${meta.id},dada2_stats_fail"
-                }
-                else {
-                    return "${meta.id},no_asvs"
-                }
-            }
-            error("Unexpected. meta: ${meta}, results: ${results}")
-        }
-
-    // Save all passed runs to file //
-    final_passed_runs
-        .collectFile(name: "qc_passed_runs.csv", storeDir: "${params.outdir}", newLine: true, cache: false)
-
-    runs_with_taxonomies = all_taxonomy_results.valid
-        .map{ meta, _results -> ["${meta.id}", "passed"] }
-
-    // Extract runs that failed SeqFu check //
-    seqfu_fails = READS_QC.out.seqfu_check
-        .splitCsv(sep: "\t", elem: 1)
-        .filter { _meta, seqfu_res ->
-            seqfu_res[0] != "OK"
-        }
-        .map { meta, __ -> "${meta.id},seqfu_fail" }
-
-    // Extract runs that failed Suffix Header check //
-    sfxhd_fails = READS_QC.out.suffix_header_check
-        .filter { _meta, sfxhd_res ->
-            sfxhd_res.countLines() != 0
-        }
-        .map { meta, __ -> "${meta.id},sfxhd_fail" }
-
-    // Extract runs that failed Library Strategy check //
-    libstrat_fails = READS_QC_MERGE.out.amplicon_check
-        .filter { _meta, strategy ->
-            strategy != "AMPLICON"
-        }
-        .map { meta, __ -> "${meta.id},libstrat_fail" }
-
-    // Extract runs that had zero reads after fastp //
-    no_reads_fails = extended_reads_qc.qc_empty
-        .map { meta, __ -> "${meta.id},no_reads" }
-        .mix(
-            DETECT_RNA.out.cmsearch_deoverlap_empty
-                .map { meta, __ -> "${meta.id},no_reads" }
-        )
-
-    // Extract runs that have no OTU results and a "dada2_stats_fail" status for ASVs
-    no_otus_dada2_stats_fails = all_taxonomy_results.invalid
-        .map { meta, __ -> "${meta.id}, no_otus_dada2_stats_fail"}
-
-    // filter out runs that fail ITS sanity checking but have other taxonomy results
-    failed_its_runs = its_sanity_check_fails
-        .mix(runs_with_taxonomies)
-        .groupTuple()
-        .filter{ _run, result ->
-            result == ["failed"]
-        }
-        .map { run, _result ->
-            "${run},its_sanity_check_fail"
-        }
-
-    // Save all failed runs to file //
-    seqfu_fails
-        .concat(sfxhd_fails, libstrat_fails, no_reads_fails, failed_its_runs, no_otus_dada2_stats_fails)
-        .collectFile(name: "qc_failed_runs.csv", storeDir: "${params.outdir}", newLine: true, cache: false)
+    // Write qc_passed_runs.csv and qc_failed_runs.csv
+    RUN_STATUS(
+        READS_QC.out.seqfu_check,
+        READS_QC.out.suffix_header_check,
+        READS_QC_MERGE.out.amplicon_check,
+        extended_reads_qc.qc_empty.mix(DETECT_RNA.out.cmsearch_deoverlap_empty),
+        DADA2_SWF.out.dada2_stats_fail,
+        MAPSEQ_OTU_KRONA.out.ssu_lsu_runs,
+        MAPSEQ_OTU_KRONA.out.its_sanity,
+    )
 }
