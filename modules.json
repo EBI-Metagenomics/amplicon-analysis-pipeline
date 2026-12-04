@@ -44,7 +44,7 @@
           "fastqsuffixheadercheck": {
             "branch": "main",
             "git_sha": "2ce9d8fef2b2d7bd7995a2ec4de0e41dc06d757e",
-            "installed_by": ["reads_qc"]
+            "installed_by": ["modules"]
           },
           "infernal/cmscan": {
             "branch": "main",
@@ -64,7 +64,7 @@
           "librarystrategycheck": {
             "branch": "main",
             "git_sha": "9cc5d3c2396859f0f1376bbfe3ca5d721a0b5b3c",
-            "installed_by": ["reads_qc"]
+            "installed_by": ["modules"]
           },
           "mapseq": {
             "branch": "main",
@@ -79,12 +79,12 @@
           "pimento/generatebcv": {
             "branch": "main",
             "git_sha": "31202bc23f1c8c597d9879e0005e092ff3f32205",
-            "installed_by": ["reads_qc"]
+            "installed_by": ["modules"]
           },
           "seqfu/check": {
             "branch": "main",
             "git_sha": "d1f512bffa29ba7a89468ce29e0153e11b57cc94",
-            "installed_by": ["reads_qc"]
+            "installed_by": ["modules"]
           }
         }
       },
@@ -100,11 +100,6 @@
             "git_sha": "f165749011d4fe61bd04f61c6cefa57fe8595b0f",
             "installed_by": ["subworkflows"],
             "patch": "subworkflows/ebi-metagenomics/mapseq_otu_krona/mapseq_otu_krona.diff"
-          },
-          "reads_qc": {
-            "branch": "main",
-            "git_sha": "1c8e5da1c3a7caa29a0b519b38418392d232621f",
-            "installed_by": ["subworkflows"]
           }
         }
       }
@@ -131,7 +126,7 @@
           "fastp": {
             "branch": "master",
             "git_sha": "d9ec4ef289ad39b8a662a7a12be50409b11df84b",
-            "installed_by": ["modules", "reads_qc"]
+            "installed_by": ["modules"]
           },
           "multiqc": {
             "branch": "master",
@@ -146,7 +141,7 @@
           "seqtk/seq": {
             "branch": "master",
             "git_sha": "41dfa3f7c0ffabb96a6a813fe321c6d1cc5b6e46",
-            "installed_by": ["reads_qc"]
+            "installed_by": ["modules"]
           },
           "seqtk/subseq": {
             "branch": "master",
