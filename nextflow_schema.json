@@ -75,39 +75,6 @@
           ],
           "hidden": true
         },
-        "validate_params": {
-          "type": "boolean",
-          "description": "Boolean whether to validate parameters against the schema at runtime",
-          "default": true,
-          "fa_icon": "fas fa-check-square",
-          "hidden": true
-        },
-        "validationShowHiddenParams": {
-          "type": "boolean",
-          "fa_icon": "far fa-eye-slash",
-          "description": "Show all params when using `--help`",
-          "hidden": true,
-          "help_text": "By default, parameters set as _hidden_ in the schema are not shown on the command line when a user runs with `--help`. Specifying this option will tell the pipeline to show all parameters."
-        },
-        "validationFailUnrecognisedParams": {
-          "type": "boolean",
-          "fa_icon": "far fa-check-circle",
-          "description": "Validation of parameters fails when an unrecognised parameter is found.",
-          "hidden": true,
-          "help_text": "By default, when an unrecognised parameter is found, it returns a warning."
-        },
-        "validationLenientMode": {
-          "type": "boolean",
-          "fa_icon": "far fa-check-circle",
-          "description": "Validation of parameters in lenient mode.",
-          "hidden": true,
-          "help_text": "Allows string values that are parseable as numbers or booleans. For further information see [JSONSchema docs](https://github.com/everit-org/json-schema#lenient-mode)."
-        },
-        "validationSchemaIgnoreParams": {
-          "type": "string",
-          "hidden": true,
-          "description": "Comma-separated list of parameter names to ignore during schema validation."
-        },
         "save_trimmed_fail": {
           "type": "boolean",
           "default": true,
@@ -132,6 +99,22 @@
           "type": "string",
           "description": "Version of the PIMENTO primer identification tool to use.",
           "hidden": true
+        },
+        "singularity_cachedir": {
+          "type": "string",
+          "default": "./singularity_cache",
+          "description": "Directory where Singularity images are cached (singularity profile).",
+          "hidden": true
+        },
+        "dada2_merge_mode": {
+          "type": "string",
+          "default": "standard",
+          "enum": [
+            "standard",
+            "gap",
+            "separate"
+          ],
+          "description": "How DADA2 merges paired-end reads."
         }
       }
     },
@@ -153,6 +136,240 @@
         "std_primer_library": {
           "type": "string",
           "description": "Path to standard primer library directory for PIMENTO. Leave empty to use the default PIMENTO standard primer library."
+        }
+      }
+    },
+    "mapseq_dbs": {
+      "title": "MAPseq reference databases",
+      "type": "object",
+      "description": "Four files per database, as produced by reference-databases-preprocessing-pipeline. Which reads each database annotates is fixed; labels only name outputs.",
+      "properties": {
+        "mapseq_dbs": {
+          "type": "object",
+          "description": "MAPseq databases. Which reads each one annotates is fixed; labels only name outputs.",
+          "additionalProperties": false,
+          "properties": {
+            "silva_ssu": {
+              "type": "object",
+              "description": "SILVA SSU MAPseq database.",
+              "additionalProperties": false,
+              "properties": {
+                "fasta": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Reference sequences (`.fasta`). Leave unset to disable this database."
+                },
+                "tax": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Taxonomy of the reference sequences (`-tax.txt`)."
+                },
+                "otu": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "OTU table (`.otu`)."
+                },
+                "mscluster": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "k-mer clustering (`.fasta.mscluster`)."
+                },
+                "label": {
+                  "type": "string",
+                  "default": "SILVA-SSU",
+                  "description": "Names the OTU outputs."
+                },
+                "asv_label": {
+                  "type": "string",
+                  "default": "DADA2-SILVA",
+                  "description": "Names the ASV outputs."
+                }
+              }
+            },
+            "silva_lsu": {
+              "type": "object",
+              "description": "SILVA LSU MAPseq database.",
+              "additionalProperties": false,
+              "properties": {
+                "fasta": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Reference sequences (`.fasta`). Leave unset to disable this database."
+                },
+                "tax": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Taxonomy of the reference sequences (`-tax.txt`)."
+                },
+                "otu": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "OTU table (`.otu`)."
+                },
+                "mscluster": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "k-mer clustering (`.fasta.mscluster`)."
+                },
+                "label": {
+                  "type": "string",
+                  "default": "SILVA-LSU",
+                  "description": "Names the OTU outputs."
+                }
+              }
+            },
+            "pr2": {
+              "type": "object",
+              "description": "PR2 MAPseq database.",
+              "additionalProperties": false,
+              "properties": {
+                "fasta": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Reference sequences (`.fasta`). Leave unset to disable this database."
+                },
+                "tax": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Taxonomy of the reference sequences (`-tax.txt`)."
+                },
+                "otu": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "OTU table (`.otu`)."
+                },
+                "mscluster": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "k-mer clustering (`.fasta.mscluster`)."
+                },
+                "label": {
+                  "type": "string",
+                  "default": "PR2",
+                  "description": "Names the OTU outputs."
+                },
+                "asv_label": {
+                  "type": "string",
+                  "default": "DADA2-PR2",
+                  "description": "Names the ASV outputs."
+                }
+              }
+            },
+            "itsonedb": {
+              "type": "object",
+              "description": "ITSoneDB MAPseq database.",
+              "additionalProperties": false,
+              "properties": {
+                "fasta": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Reference sequences (`.fasta`). Leave unset to disable this database."
+                },
+                "tax": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Taxonomy of the reference sequences (`-tax.txt`)."
+                },
+                "otu": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "OTU table (`.otu`)."
+                },
+                "mscluster": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "k-mer clustering (`.fasta.mscluster`)."
+                },
+                "label": {
+                  "type": "string",
+                  "default": "ITSoneDB",
+                  "description": "Names the OTU outputs."
+                }
+              }
+            },
+            "unite": {
+              "type": "object",
+              "description": "UNITE MAPseq database.",
+              "additionalProperties": false,
+              "properties": {
+                "fasta": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Reference sequences (`.fasta`). Leave unset to disable this database."
+                },
+                "tax": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "Taxonomy of the reference sequences (`-tax.txt`)."
+                },
+                "otu": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "OTU table (`.otu`)."
+                },
+                "mscluster": {
+                  "type": "string",
+                  "format": "file-path",
+                  "exists": true,
+                  "description": "k-mer clustering (`.fasta.mscluster`)."
+                },
+                "label": {
+                  "type": "string",
+                  "default": "UNITE",
+                  "description": "Names the OTU outputs."
+                }
+              }
+            }
+          }
+        },
+        "skip_otu": {
+          "type": "boolean",
+          "description": "Skip OTU (read) taxonomic assignment against all MAPseq databases."
+        },
+        "skip_asv": {
+          "type": "boolean",
+          "description": "Skip ASV taxonomic assignment against all MAPseq databases."
+        }
+      }
+    },
+    "its_sanity_check_options": {
+      "title": "ITS sanity check",
+      "type": "object",
+      "description": "Thresholds an ITS result must pass to be published.",
+      "properties": {
+        "tax_assignment_count_test_threshold": {
+          "type": "integer",
+          "default": 1000,
+          "description": "Minimum number of taxonomic assignments."
+        },
+        "mapping_proportion_test_threshold": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Minimum proportion of reads mapped to an ITS database."
+        },
+        "rank_proportion_test_threshold": {
+          "type": "number",
+          "default": 0.5,
+          "description": "Minimum proportion of assignments below kingdom rank."
         }
       }
     },
@@ -201,6 +418,12 @@
     },
     {
       "$ref": "#/$defs/ref_dbs"
+    },
+    {
+      "$ref": "#/$defs/mapseq_dbs"
+    },
+    {
+      "$ref": "#/$defs/its_sanity_check_options"
     },
     {
       "$ref": "#/$defs/max_job_request_options"

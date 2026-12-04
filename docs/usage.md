@@ -104,10 +104,9 @@ Use `-c` to load a Nextflow config file when you need to tune execution settings
 
 Some pipeline behavior is controlled through configuration rather than the command line:
 
-- `params.mapseq_databases`
-  - Database definitions used for taxonomy assignment.
-  - Each entry should define `fasta`, `tax`, `otu`, `mscluster`, `run_otu`, `run_asv`, and `label`.
-  - If `run_asv` is `true`, the entry also needs `asv_label` for output naming and `tax_ranks` for ASV taxonomy table formatting. `tax_ranks` must be `DADA2-SILVA` or `DADA2-PR2`.
+- `params.mapseq_dbs.<db>` for `<db>` in `silva_ssu`, `silva_lsu`, `pr2`, `itsonedb`, `unite`
+  - `fasta`, `tax`, `otu`, `mscluster`: the four MAPseq files. An unset `fasta` disables the database.
+  - `label` (and `asv_label` for `silva_ssu` and `pr2`) name the outputs. `skip_otu` / `skip_asv` turn OTU or ASV assignment off. See the README for each database's role.
 - `params.rrnas_rfam_covariance_model`
   - Path to the Rfam covariance model directory used for rRNA detection.
 - `params.rrnas_rfam_claninfo`

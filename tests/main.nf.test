@@ -21,6 +21,14 @@ nextflow_pipeline {
                 assertAll(
                     { assert success },
 
+                    // Two regions and one combined result for each of two databases.
+                    {
+                        def countTasks = trace.succeeded().count { task ->
+                            task.name.contains('MAPSEQ_ASV_KRONA:MAKE_ASV_TAX_COUNT_TABLES (MOCKDOUBLEAMP)')
+                        }
+                        assert countTasks == 6 : "Expected 6 ASV count tasks for MOCKDOUBLEAMP, got ${countTasks}"
+                    },
+
                     // Snapshot of names and file structure of output directory
                     {
                         def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,yml}'])
@@ -655,6 +663,40 @@ nextflow_pipeline {
 
                 def amplified_region = path("${params.outdir}/test_ITS/amplified-region-inference/test_ITS.tsv").readLines()
                 assert amplified_region.size() == 1 : "Expected only the amplified-region-inference header"
+            }
+        }
+    }
+
+    test("End-to-end ITS pipeline with a custom label in the UNITE slot") {
+
+        tag "its + custom label"
+
+        // A config file, not params: nf-test's params file replaces the whole mapseq_dbs map
+        options "-c ${projectDir}/tests/its_custom_label.config"
+
+        when {
+            params {
+                input  = "${projectDir}/assets/test-fixtures/samplesheets/test_samplesheet_ITS.csv"
+                outdir = "$outputDir"
+                tax_assignment_count_test_threshold = 5
+                mapping_proportion_test_threshold   = 0.5
+                rank_proportion_test_threshold      = 0.1
+            }
+        }
+
+        then {
+            with(workflow) {
+                assert success
+
+                // The ITS role comes from the slot, not the label: the custom-labelled
+                // database is masked, sanity-checked and merged like UNITE.
+                assert trace.succeeded().count{ task -> task.name.contains("FILTER_MAPSEQ_BY_MASK (test_ITS:MyITS:") } > 0
+                assert trace.succeeded().count{ task -> task.name.contains("MERGE_MAPSEQ (test_ITS:MyITS)") } == 1
+
+                assert !path("${params.outdir}/test_ITS/taxonomy-summary/UNITE").exists()
+                def mseq = path("${params.outdir}/test_ITS/taxonomy-summary/MyITS/test_ITS_MyITS.mseq").readLines()
+                    .findAll { line -> !line.startsWith("#") && !line.trim().isEmpty() }
+                assert mseq.size() == 18 : "Expected the same 18 annotations as the default UNITE label"
             }
         }
     }
