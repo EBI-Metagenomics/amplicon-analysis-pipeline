@@ -190,7 +190,7 @@ workflow AMPLICON_PIPELINE {
     extended_reads_qc = READS_QC_MERGE.out.reads_fasta
         .branch { _meta, reads ->
             qc_pass: reads.countFasta() > 0
-            qc_empty: reads.countFasta() == 0
+            qc_empty: true
         }
 
     // rRNA extraction subworkflow to find rRNA reads for SSU+LSU //
@@ -610,32 +610,4 @@ workflow AMPLICON_PIPELINE {
     seqfu_fails
         .concat(sfxhd_fails, libstrat_fails, no_reads_fails, failed_its_runs, no_otus_dada2_stats_fails)
         .collectFile(name: "qc_failed_runs.csv", storeDir: "${params.outdir}", newLine: true, cache: false)
-
-    // Summarise primer validation information into study-wide JSON file //
-    CONCAT_PRIMER_CUTADAPT.out.primer_validation_out
-        .splitCsv(sep: "\t", elem: 1, skip: 1)
-        .groupTuple()
-        .map { meta, primer_val ->
-
-            def json_map = ["id": "${meta.id}", "primers": []]
-
-            primer_val.each { _run_id, _ev, _met, _gene, region, name, strand, sequence ->
-                def new_primer = [
-                    "name": name,
-                    "region": region,
-                    "strand": strand,
-                    "sequence": sequence,
-                    "identification_strategy": name.contains("_auto") ? "auto" : "std",
-                ]
-                json_map["primers"] << new_primer
-            }
-
-            json_map
-        }
-        .collect()
-        .map { collected_json_maps -> 
-            def json_content = new groovy.json.JsonBuilder(collected_json_maps).toPrettyString() 
-            return json_content
-        }
-        .collectFile(name: "primer_validation_summary.json", storeDir: "${params.outdir}", newLine: true, cache: false)
 }
