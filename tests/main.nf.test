@@ -21,6 +21,14 @@ nextflow_pipeline {
                 assertAll(
                     { assert success },
 
+                    // Two regions and one combined result for each of two databases.
+                    {
+                        def countTasks = trace.succeeded().count { task ->
+                            task.name.contains('MAPSEQ_ASV_KRONA:MAKE_ASV_TAX_COUNT_TABLES (MOCKDOUBLEAMP)')
+                        }
+                        assert countTasks == 6 : "Expected 6 ASV count tasks for MOCKDOUBLEAMP, got ${countTasks}"
+                    },
+
                     // Snapshot of names and file structure of output directory
                     {
                         def stable_name = getAllFilesFromDir(params.outdir, relative: true, includeDir: true, ignore: ['pipeline_info/*.{html,yml}'])
