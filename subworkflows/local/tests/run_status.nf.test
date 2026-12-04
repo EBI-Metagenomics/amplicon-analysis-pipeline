@@ -1,0 +1,212 @@
+nextflow_function {
+
+    name "Test classifyRun"
+    script "../run_status.nf"
+    function "classifyRun"
+    tag "run_status"
+
+    test("all_results with SSU/LSU") {
+        when {
+            function {
+                """
+                input[0] = ['has_dada2_results', 'has_ssu_lsu_taxonomies']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'all_results', failed: []] }
+            )
+        }
+    }
+
+    test("all_results with ITS") {
+        when {
+            function {
+                """
+                input[0] = ['has_its_taxonomies', 'has_dada2_results']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'all_results', failed: []] }
+            )
+        }
+    }
+
+    test("asvs_only") {
+        when {
+            function {
+                """
+                input[0] = ['has_dada2_results']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'asvs_only', failed: []] }
+            )
+        }
+    }
+
+    test("dada2_stats_fail with OTUs") {
+        when {
+            function {
+                """
+                input[0] = ['dada2_stats_fail', 'has_ssu_lsu_taxonomies']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'dada2_stats_fail', failed: []] }
+            )
+        }
+    }
+
+    test("no_asvs") {
+        when {
+            function {
+                """
+                input[0] = ['has_its_taxonomies', 'has_its_taxonomies']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'no_asvs', failed: []] }
+            )
+        }
+    }
+
+    test("QC failures are reported one row each") {
+        when {
+            function {
+                """
+                input[0] = ['seqfu_fail', 'seqfu_fail', 'sfxhd_fail', 'libstrat_fail']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: null, failed: ['seqfu_fail', 'seqfu_fail', 'sfxhd_fail', 'libstrat_fail']] }
+            )
+        }
+    }
+
+    test("no_reads") {
+        when {
+            function {
+                """
+                input[0] = ['no_reads']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: null, failed: ['no_reads']] }
+            )
+        }
+    }
+
+    test("DADA2 stats failed and nothing else (leading space kept, Q3)") {
+        when {
+            function {
+                """
+                input[0] = ['dada2_stats_fail']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: null, failed: [' no_otus_dada2_stats_fail']] }
+            )
+        }
+    }
+
+    test("ITS failure with no other taxonomy") {
+        when {
+            function {
+                """
+                input[0] = ['its_sanity_check_fail', 'its_sanity_check_fail']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: null, failed: ['its_sanity_check_fail']] }
+            )
+        }
+    }
+
+    test("ITS failure is ignored when another target passed") {
+        when {
+            function {
+                """
+                input[0] = ['its_sanity_check_fail', 'has_its_taxonomies']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'no_asvs', failed: []] }
+            )
+        }
+    }
+
+    test("ITS failure is ignored when the run has SSU/LSU taxonomy") {
+        when {
+            function {
+                """
+                input[0] = ['its_sanity_check_fail', 'has_ssu_lsu_taxonomies', 'has_dada2_results']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: 'all_results', failed: []] }
+            )
+        }
+    }
+
+    test("ITS failure and DADA2 stats failure") {
+        when {
+            function {
+                """
+                input[0] = ['its_sanity_check_fail', 'dada2_stats_fail']
+                """
+            }
+        }
+        then {
+            assertAll(
+                { assert function.success },
+                { assert function.result == [passed: null, failed: [' no_otus_dada2_stats_fail', 'its_sanity_check_fail']] }
+            )
+        }
+    }
+
+    test("Unexpected flags fail") {
+        when {
+            function {
+                """
+                input[0] = ['dada2_stats_fail', 'dada2_stats_fail']
+                """
+            }
+        }
+        then {
+            assert function.failed
+        }
+    }
+}
