@@ -6,7 +6,6 @@
 
 include { BBMAP_REFORMAT_STANDARDISE       } from '../modules/ebi-metagenomics/bbmap/reformat_standardise/main'
 include { READS_QC                         } from '../subworkflows/local/reads_qc.nf'
-include { MERGE_READ_PAIRS                 } from '../subworkflows/local/merge_read_pairs.nf'
 include { DETECT_RNA                       } from '../subworkflows/ebi-metagenomics/detect_rna/main'
 
 /*
@@ -168,16 +167,13 @@ workflow AMPLICON_PIPELINE {
         ch_input = BBMAP_REFORMAT_STANDARDISE.out.reformated
     }
     
-    // Sanity checks, then QC. The QC'd reads, pairs kept as pairs, go to primer trimming and DADA2 //
+    // Sanity checks, then QC. QC'd pairs go to primer trimming and DADA2; //
+    // merged pairs plus single-end reads go to rRNA detection, ITS masking and region inference //
     READS_QC(ch_input)
     ch_versions = ch_versions.mix(READS_QC.out.versions)
 
-    // Merged pairs plus single-end reads go to rRNA detection, ITS masking and region inference //
-    MERGE_READ_PAIRS(READS_QC.out.checked_reads, READS_QC.out.reads, READS_QC.out.fastp_json)
-    ch_versions = ch_versions.mix(MERGE_READ_PAIRS.out.versions)
-
     // Removes reads that passed sanity checks but are empty after QC with fastp //
-    extended_reads_qc = MERGE_READ_PAIRS.out.merged_fasta
+    extended_reads_qc = READS_QC.out.merged_fasta
         .branch { _meta, reads ->
             qc_pass: reads.countFasta() > 0
             qc_empty: true
@@ -220,7 +216,7 @@ workflow AMPLICON_PIPELINE {
     // Infer amplified variable regions for SSU, extract reads for each amplified region if there are more than one //
     AMP_REGION_INFERENCE(
         DETECT_RNA.out.cmsearch_deoverlap_non_empty,
-        MERGE_READ_PAIRS.out.merged_reads
+        READS_QC.out.merged_reads
     )
     ch_versions = ch_versions.mix(AMP_REGION_INFERENCE.out.versions)
 
@@ -390,7 +386,7 @@ workflow AMPLICON_PIPELINE {
     // Reports that go into both the per-run and the study MultiQC reports, keyed by run id.
     // Sorting the files keeps the task hashes stable, so -resume reuses the reports.
     multiqc_shared_reports = CONCAT_PRIMER_CUTADAPT.out.cutadapt_json
-        .mix(MERGE_READ_PAIRS.out.fastp_json, DADA2_SWF.out.dada2_report)
+        .mix(READS_QC.out.fastp_json, DADA2_SWF.out.dada2_report)
         .map { meta, report -> [meta.id, report] }
 
     // ITS sanity checks go in per run and target; the study report gets one combined table instead
