@@ -166,8 +166,10 @@ Example output directory structure for one run (`ERR4334351`):
 │   │   ├── rev_primers.fasta
 │   │   └── ERR4334351_primer_validation.tsv
 │   ├── qc
-│   │   ├── ERR4334351.fastp.json
 │   │   ├── ERR4334351.merged.fastq.gz
+│   │   ├── ERR4334351_length_filter.fastp.json
+│   │   ├── ERR4334351_merging.fastp.json
+│   │   ├── ERR4334351_trimming.fastp.json
 │   │   ├── ERR4334351_dada2_errors.txt
 │   │   ├── ERR4334351_dada2_stats.tsv
 │   │   ├── ERR4334351_multiqc_report.html

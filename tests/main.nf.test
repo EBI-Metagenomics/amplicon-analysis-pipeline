@@ -382,7 +382,7 @@ nextflow_pipeline {
 
                     // Verify ERR4334351 QC outputs
                     {
-                        def fastp_json = path("${params.outdir}/ERR4334351/qc/ERR4334351.fastp.json").text
+                        def fastp_json = path("${params.outdir}/ERR4334351/qc/ERR4334351_trimming.fastp.json").text
                         def fastp = new groovy.json.JsonSlurper().parseText(fastp_json)
                         assert fastp instanceof Map
                         assert fastp.summary
@@ -396,7 +396,7 @@ nextflow_pipeline {
 
                     // Verify MOCKDOUBLEAMP QC outputs
                     {
-                        def fastp_json = path("${params.outdir}/MOCKDOUBLEAMP/qc/MOCKDOUBLEAMP.fastp.json").text
+                        def fastp_json = path("${params.outdir}/MOCKDOUBLEAMP/qc/MOCKDOUBLEAMP_trimming.fastp.json").text
                         def fastp = new groovy.json.JsonSlurper().parseText(fastp_json)
                         assert fastp instanceof Map
                         assert fastp.summary

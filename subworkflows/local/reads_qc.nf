@@ -108,6 +108,7 @@ workflow READS_QC {
     reads               = FASTP_LENGTH.out.reads                    // [meta, fastq(s)]: QC'd reads, pairs kept as pairs
     merged_reads        = merged_reads                              // [meta, fastq]: merged pairs, or single-end QC'd reads
     merged_fasta        = SEQTK_SEQ.out.fastx                       // [meta, fasta]
-    fastp_json          = FASTP_TRIM.out.json                       // [meta, json]: trimming and quality filtering report
+    fastp_json          = FASTP_TRIM.out.json                       // [meta, json]: one report per fastp step
+        .mix(FASTP_MERGE.out.json, FASTP_LENGTH.out.json)
     versions            = ch_versions
 }
