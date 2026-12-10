@@ -96,9 +96,18 @@ nextflow_pipeline {
                         def content = path("${params.outdir}/qc_failed_runs.csv").text
                         def lines = content.trim().split('\n')
                         assert lines.size() == 3 : "Expected 3 failed runs"
-                        assert content.contains("ERRNOREADS,no_reads")
+                        assert content.contains("ERRNOREADS.sorted,no_reads")
                         assert content.contains("ERRSFXHDFAIL,sfxhd_fail")
                         assert content.contains("ERRSEQFUFAIL,seqfu_fail")
+                    },
+
+                    // Each fastp step is its own MultiQC sample, even for a run ID that MultiQC's
+                    // default name cleaning would cut at ".sorted"
+                    {
+                        def report = path("${params.outdir}/ERRNOREADS.sorted/qc/ERRNOREADS.sorted_multiqc_report.html").text
+                        ['trimming', 'merging', 'length_filter'].each { step ->
+                            assert report.contains("ERRNOREADS.sorted_${step}")
+                        }
                     },
 
                     // Verify primer_validation_summary.json structure and content

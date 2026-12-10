@@ -539,6 +539,7 @@ workflow AMPLICON_PIPELINE {
 
     // Extract runs that had zero reads after fastp //
     no_reads_fails = extended_reads_qc.qc_empty
+        .mix(READS_QC.out.no_reads)
         .map { meta, __ -> "${meta.id},no_reads" }
         .mix(
             DETECT_RNA.out.cmsearch_deoverlap_empty

@@ -12,10 +12,18 @@ report_section_order:
 
 skip_versions_section: true
 
-# Name fastp samples by JSON file name, so each fastp step (<run>_trimming, <run>_merging,
-# <run>_length_filter) is its own sample
+# Name fastp and cutadapt samples by report file name, so each fastp step (<run>_trimming,
+# <run>_merging, <run>_length_filter) is its own sample and cutadapt's is the run ID
 fastp:
   s_name_filenames: true
+use_filename_as_sample_name:
+  - cutadapt
+# Only strip this pipeline's report suffixes. MultiQC's defaults cut names at e.g. ".sorted"
+# or ".trim", so run IDs containing them would collapse and fastp reports overwrite each other
+fn_clean_exts:
+  - ".fastp.json"
+  - ".cutadapt.json"
+  - "_dada2_stats.tsv"
 show_analysis_paths: false
 
 export_plots: false # TODO: False because it will hang at plot generation when True in certain circumstances (https://community.seqera.io/t/multiqc-timing-out/2074). Need to fix the container for it probably

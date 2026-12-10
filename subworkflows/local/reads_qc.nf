@@ -13,12 +13,13 @@ include { SEQTK_SEQ             } from '../../modules/nf-core/seqtk/seq/main'
     reads ──► SEQFU_CHECK ──► FASTQSUFFIXHEADERCHECK (paired-end only)
           ──► PIMENTO_GENERATEBCV ──► LIBRARYSTRATEGYCHECK (amplicon runs only)
           ──► FASTP_TRIM ──┬──► FASTP_LENGTH ──► reads (pairs stay pairs)
-                           └──► FASTP_MERGE (paired-end only) ──┐
-                                single-end reads ───────────────┴──► merged_reads ──► SEQTK_SEQ ──► merged_fasta
+                           ├──► FASTP_MERGE (paired-end only) ──┐
+                           │    single-end reads ───────────────┴──► merged_reads ──► SEQTK_SEQ ──► merged_fasta
+                           └──► no_reads (nothing left after trimming)
 
-    The length filter runs after merging, not before: a pair with one short mate can
-    still merge into a read long enough to keep. So FASTP_TRIM trims and quality-filters
-    without a length filter, and FASTP_MERGE and FASTP_LENGTH only apply it (see
+    FASTP_TRIM only trims. FASTP_MERGE and FASTP_LENGTH apply fastp's quality and length
+    filters, so for merged reads they run on the merged read, not on each mate: a pair with
+    one short or low-quality mate can still merge into a read worth keeping (see
     conf/modules.config).
 */
 workflow READS_QC {
@@ -75,8 +76,14 @@ workflow READS_QC {
     )
     ch_versions = ch_versions.mix(FASTP_TRIM.out.versions.first())
 
+    // fastp writes zero-byte .gz files when trimming leaves no reads, and can't read them back
+    trimmed = FASTP_TRIM.out.reads.branch { _meta, fastq ->
+        empty: [fastq].flatten().any { it.size() == 0 }
+        reads: true
+    }
+
     FASTP_LENGTH(
-        FASTP_TRIM.out.reads.map { meta, fastq -> [meta, fastq, []] },
+        trimmed.reads.map { meta, fastq -> [meta, fastq, []] },
         false,
         params.save_trimmed_fail,
         false,
@@ -85,7 +92,7 @@ workflow READS_QC {
 
     // Only merged pairs are kept; pairs that don't merge are dropped here
     FASTP_MERGE(
-        FASTP_TRIM.out.reads
+        trimmed.reads
             .filter { meta, _fastq -> !meta.single_end }
             .map { meta, fastq -> [meta, fastq, []] },
         false,
@@ -108,6 +115,7 @@ workflow READS_QC {
     reads               = FASTP_LENGTH.out.reads                    // [meta, fastq(s)]: QC'd reads, pairs kept as pairs
     merged_reads        = merged_reads                              // [meta, fastq]: merged pairs, or single-end QC'd reads
     merged_fasta        = SEQTK_SEQ.out.fastx                       // [meta, fasta]
+    no_reads            = trimmed.empty                             // [meta, fastq(s)]: runs with no reads left after trimming
     fastp_json          = FASTP_TRIM.out.json                       // [meta, json]: one report per fastp step
         .mix(FASTP_MERGE.out.json, FASTP_LENGTH.out.json)
     versions            = ch_versions
