@@ -66,7 +66,7 @@ nextflow_pipeline {
                             def version = (manifest =~ /version\s*=\s*'([^']+)'/)[0][1]
                             def softwareTable = (html =~ /(?s)<table[^>]*id="nf-core-versions".*?<\/table>/)[0]
                             assert softwareTable.contains('<th> Process Name </th>')
-                            assert softwareTable.contains('<samp>FASTP_TRIM</samp>')
+                            assert softwareTable.contains('<samp>FASTP_WITHOUT_MERGING</samp>')
                             assert softwareTable.contains('<samp>Workflow</samp>')
                             assert softwareTable.contains('<samp>Nextflow</samp>')
                             assert softwareTable.contains('<samp>ebi-metagenomics/amplicon-analysis-pipeline</samp>')
@@ -101,11 +101,11 @@ nextflow_pipeline {
                         assert content.contains("ERRSEQFUFAIL,seqfu_fail")
                     },
 
-                    // Each fastp step is its own MultiQC sample, even for a run ID that MultiQC's
+                    // Each fastp call is its own MultiQC sample, even for a run ID that MultiQC's
                     // default name cleaning would cut at ".sorted"
                     {
                         def report = path("${params.outdir}/ERRNOREADS.sorted/qc/ERRNOREADS.sorted_multiqc_report.html").text
-                        ['trimming', 'merging', 'length_filter'].each { step ->
+                        ['with_merging', 'without_merging'].each { step ->
                             assert report.contains("ERRNOREADS.sorted_${step}")
                         }
                     },
@@ -391,7 +391,7 @@ nextflow_pipeline {
 
                     // Verify ERR4334351 QC outputs
                     {
-                        def fastp_json = path("${params.outdir}/ERR4334351/qc/ERR4334351_trimming.fastp.json").text
+                        def fastp_json = path("${params.outdir}/ERR4334351/qc/ERR4334351_without_merging.fastp.json").text
                         def fastp = new groovy.json.JsonSlurper().parseText(fastp_json)
                         assert fastp instanceof Map
                         assert fastp.summary
@@ -405,7 +405,7 @@ nextflow_pipeline {
 
                     // Verify MOCKDOUBLEAMP QC outputs
                     {
-                        def fastp_json = path("${params.outdir}/MOCKDOUBLEAMP/qc/MOCKDOUBLEAMP_trimming.fastp.json").text
+                        def fastp_json = path("${params.outdir}/MOCKDOUBLEAMP/qc/MOCKDOUBLEAMP_without_merging.fastp.json").text
                         def fastp = new groovy.json.JsonSlurper().parseText(fastp_json)
                         assert fastp instanceof Map
                         assert fastp.summary

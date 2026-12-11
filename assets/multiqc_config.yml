@@ -12,8 +12,8 @@ report_section_order:
 
 skip_versions_section: true
 
-# Name fastp and cutadapt samples by report file name, so each fastp step (<run>_trimming,
-# <run>_merging, <run>_length_filter) is its own sample and cutadapt's is the run ID
+# Name fastp and cutadapt samples by report file name, so each fastp call (<run>_without_merging,
+# <run>_with_merging) is its own sample and cutadapt's is the run ID
 fastp:
   s_name_filenames: true
 use_filename_as_sample_name:
