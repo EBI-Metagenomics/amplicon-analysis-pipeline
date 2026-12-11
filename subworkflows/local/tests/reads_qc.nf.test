@@ -1,0 +1,49 @@
+nextflow_workflow {
+
+    name "Test Subworkflow READS_QC"
+    script "../reads_qc.nf"
+    workflow "READS_QC"
+
+    tag "reads_qc"
+
+    // Quality and length filters must apply to the merged read, not to each mate
+    test("Quality and length filters apply to merged reads; runs with no reads left come out empty") {
+
+        when {
+            params {
+                outdir = "$outputDir"
+            }
+            workflow {
+                """
+                input[0] = channel.of(
+                    // ERR13747404.12820 has 7 Ns once merged (limit 5) but not in either mate
+                    [[id: 'ERR13747404', single_end: false], [file("${projectDir}/assets/test-fixtures/test-reads/ERR13747404_1.fastq.gz"), file("${projectDir}/assets/test-fixtures/test-reads/ERR13747404_2.fastq.gz")]],
+                    // Every R2 fails the quality filter on its own, but the merged reads pass
+                    [[id: 'QUALFAIL_MATE', single_end: false], [file("${projectDir}/assets/test-fixtures/test-reads/QUALFAIL_MATE_1.fastq.gz"), file("${projectDir}/assets/test-fixtures/test-reads/QUALFAIL_MATE_2.fastq.gz")]],
+                    // Q0 everywhere: no reads pass
+                    [[id: 'ZEROQ', single_end: false], [file("${projectDir}/assets/test-fixtures/test-reads/ZEROQ_1.fastq.gz"), file("${projectDir}/assets/test-fixtures/test-reads/ZEROQ_2.fastq.gz")]],
+                )
+                """
+            }
+        }
+
+        then {
+            // fastp writes a zero-byte .gz when it keeps no reads
+            def count = { p -> new File(p.toString()).size() == 0 ? 0 : path(p.toString()).linesGzip.size().intdiv(4) }
+            def byId = { ch -> workflow.out[ch].collectEntries { meta, f -> [meta.id, f] } }
+            def merged = byId('merged_reads')
+            def pairs = byId('reads')
+
+            assertAll(
+                { assert workflow.success },
+                { assert count(merged['ERR13747404']) == 14723 },
+                { assert count(pairs['ERR13747404'][0]) == 16558 },
+                { assert count(merged['QUALFAIL_MATE']) == 180 },
+                { assert count(pairs['QUALFAIL_MATE'][0]) == 0 },
+                { assert count(merged['ZEROQ']) == 0 },
+                { assert count(pairs['ZEROQ'][0]) == 0 },
+                { assert workflow.out.merged_fasta.collect { meta, _f -> meta.id }.sort() == ['ERR13747404', 'QUALFAIL_MATE', 'ZEROQ'] },
+            )
+        }
+    }
+}

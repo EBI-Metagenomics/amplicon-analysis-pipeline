@@ -5,8 +5,7 @@
 */
 
 include { BBMAP_REFORMAT_STANDARDISE       } from '../modules/ebi-metagenomics/bbmap/reformat_standardise/main'
-include { READS_QC                         } from '../subworkflows/ebi-metagenomics/reads_qc/main.nf'
-include { READS_QC as READS_QC_MERGE       } from '../subworkflows/ebi-metagenomics/reads_qc/main.nf'
+include { READS_QC                         } from '../subworkflows/local/reads_qc.nf'
 include { DETECT_RNA                       } from '../subworkflows/ebi-metagenomics/detect_rna/main'
 
 /*
@@ -168,26 +167,13 @@ workflow AMPLICON_PIPELINE {
         ch_input = BBMAP_REFORMAT_STANDARDISE.out.reformated
     }
     
-    // Sanity checking and quality control of reads //
-    READS_QC_MERGE(
-        true,       // check if amplicon
-        ch_input,
-        "",         // don't discard trimmed reads
-        true,       // merge
-    )
-    ch_versions = ch_versions.mix(READS_QC_MERGE.out.versions)
-
-    // Run it again without merging to keep PE files unmerged for primer trimming+DADA2 //
-    READS_QC(
-        false,      // don't check if amplicon
-        ch_input,
-        "",         // don't discard trimmed reads
-        false,      // don't merge
-    )
+    // Sanity checks, then QC. QC'd pairs go to primer trimming and DADA2; //
+    // merged pairs plus single-end reads go to rRNA detection, ITS masking and region inference //
+    READS_QC(ch_input)
     ch_versions = ch_versions.mix(READS_QC.out.versions)
 
     // Removes reads that passed sanity checks but are empty after QC with fastp //
-    extended_reads_qc = READS_QC_MERGE.out.reads_fasta
+    extended_reads_qc = READS_QC.out.merged_fasta
         .branch { _meta, reads ->
             qc_pass: reads.countFasta() > 0
             qc_empty: true
@@ -230,7 +216,7 @@ workflow AMPLICON_PIPELINE {
     // Infer amplified variable regions for SSU, extract reads for each amplified region if there are more than one //
     AMP_REGION_INFERENCE(
         DETECT_RNA.out.cmsearch_deoverlap_non_empty,
-        READS_QC_MERGE.out.reads_se_and_merged
+        READS_QC.out.merged_reads
     )
     ch_versions = ch_versions.mix(AMP_REGION_INFERENCE.out.versions)
 
@@ -397,46 +383,21 @@ workflow AMPLICON_PIPELINE {
         .mix(ch_methods_description)
         .collect()
 
-    multiqc_input = CONCAT_PRIMER_CUTADAPT.out.cutadapt_json
-        .map{ meta, json ->
-            [meta.subMap('id', 'single_end'), json]
-        }
-        .join(
-            READS_QC_MERGE.out.fastp_summary_json.map { meta, json ->
-                [meta.subMap('id', 'single_end'), json]
-            },
-            remainder:true
-        )
-        .join(DADA2_SWF.out.dada2_report.map{ meta, tsv ->
-            [['id':meta.id, 'single_end':meta.single_end], tsv]}, remainder:true)
-        .map{ meta, cutadapt, fastp, dada2 ->
-            def final_inputs = [cutadapt, fastp, dada2]
-            if (!cutadapt){
-                final_inputs -= cutadapt
-            }
-            if (!dada2){
-                final_inputs -= dada2
-            }
+    // Reports that go into both the per-run and the study MultiQC reports, keyed by run id.
+    // Sorting the files keeps the task hashes stable, so -resume reuses the reports.
+    multiqc_shared_reports = CONCAT_PRIMER_CUTADAPT.out.cutadapt_json
+        .mix(READS_QC.out.fastp_json, DADA2_SWF.out.dada2_report)
+        .map { meta, report -> [meta.id, report] }
 
-            [meta, final_inputs]
-        }
-        .map { meta, final_inputs -> [meta.id, meta, final_inputs] }
-        .join(
-            MAPSEQ_OTU_KRONA.out.its_sanity_mqc
-                .map { meta, mqc -> [meta.id, mqc] }
-                .groupTuple(),
-            remainder: true
-        )
-        .map { _id, meta, final_inputs, its_sanity_check_mqc ->
-            def all_inputs = final_inputs instanceof List ? final_inputs.collect() : [final_inputs]
-            if (its_sanity_check_mqc) {
-                def sanity_check_files = its_sanity_check_mqc instanceof List ? its_sanity_check_mqc : [its_sanity_check_mqc]
-                all_inputs.addAll(sanity_check_files)
-            }
-            [meta, all_inputs]
-        }
-    
-    
+    // ITS sanity checks go in per run and target; the study report gets one combined table instead
+    its_sanity_mqc = MAPSEQ_OTU_KRONA.out.its_sanity_mqc
+
+    // One report per run that has any of these files
+    multiqc_input = multiqc_shared_reports
+        .mix(its_sanity_mqc.map { meta, mqc -> [meta.id, mqc] })
+        .groupTuple(sort: true)
+        .map { id, reports -> [[id: id], reports] }
+
     // MultiQC for individual runs //
     MULTIQC_RUN(
         multiqc_input,
@@ -449,23 +410,16 @@ workflow AMPLICON_PIPELINE {
     )
 
     // generate aggregate summary of all its sanity check outputs
-    study_its_sanity_check_path = MAPSEQ_OTU_KRONA.out.its_sanity_mqc
+    study_its_sanity_check_path = its_sanity_mqc
         .map { _meta, its_sanity_check -> its_sanity_check}
         .collectFile(name: "study_its_sanity_check_mqc.tsv", keepHeader: true, cache: false)
 
     // MultiQC for study !! assuming we do not have multiple studies in one samplesheet !! //
-    multiqc_study = multiqc_input
-        .flatten()
-        .collect()
-        .map { item -> item.findAll { it -> !(it instanceof Map) } }
-        .map { dataList ->
-            // have to remove the individual ITS sanity check outputs before including the study-wide file
-            def its_files_to_remove = dataList.findAll { file -> file.name.contains("its_sanity_check_mqc.tsv") }
-            dataList -= its_files_to_remove
-        }
+    multiqc_study = multiqc_shared_reports
+        .map { _id, report -> report }
         .mix(study_its_sanity_check_path)
-        .collect()
-        .map { dataList -> [['id': 'study_multiqc_report'], dataList] }
+        .collect(sort: true)
+        .map { reports -> [[id: 'study_multiqc_report'], reports] }
 
     MULTIQC_STUDY(
         multiqc_study,
@@ -577,7 +531,7 @@ workflow AMPLICON_PIPELINE {
         .map { meta, __ -> "${meta.id},sfxhd_fail" }
 
     // Extract runs that failed Library Strategy check //
-    libstrat_fails = READS_QC_MERGE.out.amplicon_check
+    libstrat_fails = READS_QC.out.amplicon_check
         .filter { _meta, strategy ->
             strategy != "AMPLICON"
         }

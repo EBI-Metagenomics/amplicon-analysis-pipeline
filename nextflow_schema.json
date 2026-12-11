@@ -80,6 +80,18 @@
           "default": true,
           "description": "For fastp, specify true to save files that failed to pass trimming thresholds"
         },
+        "fastp_min_length": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 0,
+          "description": "fastp minimum read length for QC'd reads (single-end reads, or each mate of a pair)"
+        },
+        "fastp_merged_min_length": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 0,
+          "description": "fastp minimum length for merged read pairs"
+        },
         "multiqc_config": {
           "type": "string",
           "default": "./assets/multiqc_config.yml",

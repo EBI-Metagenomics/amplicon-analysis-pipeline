@@ -21,12 +21,13 @@ As these results are per-run, many of the outputs use a run ID as a prefix. For 
 
 ### qc
 
-The `qc` directory contains output files related to the quality control steps of the pipeline, from the sanity checking performed by `SeqFu`, to the quality filtering done by `fastp`. The structure of the `qc` directory contains five possible output files:
+The `qc` directory contains output files related to the quality control steps of the pipeline, from the sanity checking performed by `SeqFu`, to the quality filtering done by `fastp`. The structure of the `qc` directory contains these possible output files:
 
 ```bash
 ├── qc
-    ├── ERR4334351.fastp.json
     ├── ERR4334351.merged.fastq.gz
+    ├── ERR4334351_with_merging.fastp.json
+    ├── ERR4334351_without_merging.fastp.json
     ├── ERR4334351_dada2_errors.txt
     ├── ERR4334351_dada2_stats.tsv
     ├── ERR4334351_multiqc_report.html
@@ -41,7 +42,7 @@ The `qc` directory contains output files related to the quality control steps of
 
 #### Output files
 
-- **ERR4334351.fastp.json**: This `json` file contains summary output of the `fastp` run, including how many reads and/or bases were filtered for various reasons. This `json` file is also used later by `MultiQC` to generate its report files.
+- **ERR4334351_without_merging.fastp.json**, **ERR4334351_with_merging.fastp.json**: These `json` files contain summary output of the two `fastp` runs, including how many reads and/or bases were filtered for various reasons. Both trim and quality-filter the reads; the `without_merging` run then removes reads shorter than `--fastp_min_length` (default 100 bases), keeping pairs as pairs, and the `with_merging` run merges read pairs and removes merged reads shorter than `--fastp_merged_min_length` (default 100 bases). `MultiQC` reports each run as its own sample. _Note: if the run is single-end, there is no merging file._
 - **ERR4334351.merged.fastq.gz**: This compressed `fastq` file contains the cleaned and merged reads from the `fastp` run. _Note: if the run is single-end, this file won't exist._
 - **ERR1718805.fastp.fastq.gz**: This compressed `fastq` file contains the cleaned reads from the `fastp` run. This file can be seen as the equivalent of the previous merged file for single-end runs.
 - **ERR4334351_dada2_errors.txt**: This `txt` file contains the DADA2 error log, generated if the process fails. This can be used to help diagnose issues with your data (e.g. lack of valid ASV sequences) and causes of failure in the script. _Note: if the process succeeded, this file won't exist._
