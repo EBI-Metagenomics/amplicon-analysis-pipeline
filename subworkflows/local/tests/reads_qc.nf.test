@@ -31,7 +31,7 @@ nextflow_workflow {
             // fastp writes a zero-byte .gz when it keeps no reads
             def count = { p -> new File(p.toString()).size() == 0 ? 0 : path(p.toString()).linesGzip.size().intdiv(4) }
             def byId = { ch -> workflow.out[ch].collectEntries { meta, f -> [meta.id, f] } }
-            def merged = byId('merged_reads')
+            def merged = byId('merged_and_se_reads')
             def pairs = byId('reads')
 
             assertAll(

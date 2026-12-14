@@ -13,7 +13,7 @@ include { SEQTK_SEQ                     } from '../../modules/nf-core/seqtk/seq/
           ──► PIMENTO_GENERATEBCV ──► LIBRARYSTRATEGYCHECK (amplicon runs only)
           ──► FASTP_WITHOUT_MERGING ──┬──► reads (pairs stay pairs)
                                       └──► single-end reads ──┐
-          ──► FASTP_WITH_MERGING (paired-end only) ───────────┴──► merged_reads ──► SEQTK_SEQ ──► merged_fasta
+          ──► FASTP_WITH_MERGING (paired-end only) ───────────┴──► merged_and_se_reads ──► SEQTK_SEQ ──► merged_fasta
 
     Both fastp calls do the same QC (trimming, then quality and length filtering) on the same
     reads; FASTP_WITH_MERGING also merges pairs, so its filters apply to the merged read, not
@@ -86,11 +86,11 @@ workflow READS_QC {
     )
     ch_versions = ch_versions.mix(FASTP_WITH_MERGING.out.versions.first())
 
-    merged_reads = FASTP_WITHOUT_MERGING.out.reads
+    merged_and_se_reads = FASTP_WITHOUT_MERGING.out.reads
         .filter { meta, _fastq -> meta.single_end }
         .mix(FASTP_WITH_MERGING.out.reads_merged)
 
-    SEQTK_SEQ(merged_reads)
+    SEQTK_SEQ(merged_and_se_reads)
     ch_versions = ch_versions.mix(SEQTK_SEQ.out.versions.first())
 
     emit:
@@ -98,7 +98,7 @@ workflow READS_QC {
     suffix_header_check = FASTQSUFFIXHEADERCHECK.out.json           // [meta, json]
     amplicon_check      = LIBRARYSTRATEGYCHECK.out.library_check_out // [meta, strategy]
     reads               = FASTP_WITHOUT_MERGING.out.reads           // [meta, fastq(s)]: QC'd reads, pairs kept as pairs
-    merged_reads        = merged_reads                              // [meta, fastq]: merged pairs, or single-end QC'd reads
+    merged_and_se_reads = merged_and_se_reads                       // [meta, fastq]: merged pairs, or single-end QC'd reads
     merged_fasta        = SEQTK_SEQ.out.fastx                       // [meta, fasta]
     fastp_json          = FASTP_WITHOUT_MERGING.out.json            // [meta, json]: one report per fastp call
         .mix(FASTP_WITH_MERGING.out.json)

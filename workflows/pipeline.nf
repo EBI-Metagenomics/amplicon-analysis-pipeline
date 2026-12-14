@@ -216,7 +216,7 @@ workflow AMPLICON_PIPELINE {
     // Infer amplified variable regions for SSU, extract reads for each amplified region if there are more than one //
     AMP_REGION_INFERENCE(
         DETECT_RNA.out.cmsearch_deoverlap_non_empty,
-        READS_QC.out.merged_reads
+        READS_QC.out.merged_and_se_reads
     )
     ch_versions = ch_versions.mix(AMP_REGION_INFERENCE.out.versions)
 
