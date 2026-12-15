@@ -254,9 +254,11 @@ The pipeline generated four different per-study output files that aggregate and 
 
 The pipeline generates two [MultiQC](https://seqera.io/multiqc/) reports: one per-study (`study_multiqc_report.html`), and one per-run (`qc/${id}_multiqc_report.html`). These reports aggregate a few QC statistics from some of the tools run by the pipeline, including:
 
-- fastp
+- fastp (two samples per run: `<run>_without_merging` and, for paired-end runs, `<run>_with_merging`)
 - cutadapt
 - DADA2 (as a custom report)
+
+The study report therefore lists up to two fastp samples per run, including in the General Statistics table.
 
 Both report types also include the pipeline version, Nextflow version, a methods description with linked citations for the core analysis tools, and software versions collected during the run. The methods describe pipeline capabilities; some steps may not run for every sample. Commands and parameter summaries are omitted to avoid exposing filesystem paths.
 

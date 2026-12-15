@@ -20,6 +20,7 @@ use_filename_as_sample_name:
   - cutadapt
 # Only strip this pipeline's report suffixes. MultiQC's defaults cut names at e.g. ".sorted"
 # or ".trim", so run IDs containing them would collapse and fastp reports overwrite each other
+# This replaces the default list for every module: a new MultiQC input needs its suffix added here
 fn_clean_exts:
   - ".fastp.json"
   - ".cutadapt.json"

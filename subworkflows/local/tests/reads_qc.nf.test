@@ -4,6 +4,7 @@ nextflow_workflow {
     script "../reads_qc.nf"
     workflow "READS_QC"
 
+    tag "modules"
     tag "reads_qc"
 
     // Quality and length filters must apply to the merged read, not to each mate
